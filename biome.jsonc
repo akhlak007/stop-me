@@ -1,7 +1,8 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
   "css": {"formatter": {"enabled": true, "quoteStyle": "single"}},
-  "files": {"includes": ["**", "!dist/", "!public/*.js*"]},
+  // public/ holds the hand-written browser game (vanilla JS, HTML, CSS, art) and is not linted.
+  "files": {"includes": ["**", "!dist", "!public", "!**/*.md"]},
   "formatter": {
     "bracketSpacing": false,
     "enabled": true,
