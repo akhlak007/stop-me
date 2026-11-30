@@ -1,0 +1,612 @@
+import { DRILL_SECONDS } from './daily.mjs';
+
+export const W = 1600, H = 900, LANES = 5, COLS = 9;
+export const ROAD = 262, ROW = 124, GATE = 150, GRID = 180, COL = 126, SPAWN = 1680;
+export const foot = lane => ROAD + (lane + 1) * ROW - 14;
+export const center = col => GRID + (col + .5) * COL;
+export const HERO = [
+  ['Fahim',100,1,15,1.05,1,950,5,118,'Pulse Beam','#55e6ff'],
+  ['Tether',75,1,6,1.35,1,900,5,96,'Web Net','#ffd673'],
+  ['Zub',150,1,10,1.7,2,1000,8,124,'Lightning Storm','#b0ff54'],
+  ['Mushi',150,1,26,1.6,1,850,12,120,'Shield Throw','#ffb74c'],
+  ['Portal',100,2,9,1.1,1,950,5,120,'Portal','#ff9758'],
+  ['Swag',150,2,9,1.5,2,900,8,118,'Chaos Hex','#dd72ff'],
+  ['Aj',200,2,12,1.45,2,1000,10,122,'Core Beam','#ffc965'],
+  ['Raks',200,2,16,1.35,3,1100,12,120,'Photon Blast','#59f6ff']
+].map(([name,cost,level,hp,fire,dmg,speed,cd,height,power,color])=>Object.freeze({name,cost,level,hp,fire,dmg,speed,cd,height,power,color}));
+const TYPES = [
+  ['Skiff',5,40,1,124,10],['Skiff Drone',2,62,.6,78,5],['Prism',8,44,1.3,124,20],
+  ['Prism Illusion',1,44,.5,124,2],['Furnace',15,32,2,128,30],['Maul',26,34,2.4,134,50],
+  ['Breaker',200,17,6,196,500],
+  // campaign-only villains
+  ['Shade',7,46,1.2,124,25],['Jet Drone',5,64,0,108,20],['Diver',9,40,1.3,120,25],['Shield Bearer',12,30,2,134,40]
+];
+export const SHADE=7, JET=8, DIVER=9, SHIELD=10;
+export const ENEMY = TYPES.map(([name,hp,speed,dps,height,score])=>({name,hp,speed,dps,height,score}));
+const SWAG = 5, HEX_SECONDS = 5;
+// The 60-second Drill is a compressed siege: robots arrive sooner, march faster and come in two big waves.
+// [enemy type, first spawn (s), gap at start (s), gap at the end (s)]
+const DRILL = {speed:1.5, ramp:55, wave1:30, wave1Size:5, wave2:45, wave2Size:9,
+  cadence:[[0,2,4,1.8],[2,8,6,3],[4,16,8,4.5],[5,34,12,8]]};
+const BREAKER=6, STONES=['Time','Power','Space','Reality','Soul','Mind'];
+const stoneColor=['#62ed88','#bf83ff','#7fbaff','#f97b88','#ffc05d','#fcf083'];
+export const utcDay = (date = new Date()) => date.toISOString().slice(0,10);
+// One twist per day, the same for everyone (the Original Campaign picks a random one).
+export const TWISTS = [
+  {name:'Rush Hour', text:'Robots march 20% faster'},
+  {name:'Energy Storm', text:'Energy orbs fall almost twice as often'},
+  {name:'Armored Robots', text:'Robots have 30% more armor'},
+  {name:'Supercharged', text:'Defender powers charge 50% faster'},
+  {name:'Combo Frenzy', text:'Combos multiply your score up to x8'},
+  {name:'Supply Drop', text:'Start with 100 extra purple energy'},
+  {name:'Glass Cannon', text:'Defenders hit twice as hard but have half the health'},
+  {name:'Swarm', text:'Fast Skiff Drones pour in from every lane'},
+  {name:'Golden Robots', text:'Every 5th robot is gold: 3 orbs and triple points'},
+  {name:'Giant Robots', text:'Huge robots with 60% more health'},
+  {name:'Mini Swarm', text:'Tiny, fast robots with half the health, and lots more of them'},
+  {name:'Lucky Orbs', text:'Some orbs glow gold and give triple energy'},
+  {name:'Overclock', text:'Defenders fire much faster, but every card costs 25 more'},
+  {name:'Meteor Shower', text:'Meteors crash into the robots every few seconds'},
+];
+// Weekends (Saturday and Sunday, UTC) stack a second twist on top of the first.
+// The Drill's daily squad: the same 5 of the 8 defenders for everyone. It always has Zub or Mushi, a cheap defender and two damage dealers.
+export function squadFor(date) {
+  const r = rng(seedFrom(date + '-squad'));
+  for (let tries = 0; tries < 50; tries++) {
+    const pool = [0, 1, 2, 3, 4, 5, 6, 7], pick = [];
+    while (pick.length < 5) pick.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    if (pick.filter(t => [0, 2, 5, 6, 7].includes(t)).length >= 2 && pick.some(t => [0, 1, 4].includes(t)) && pick.some(t => t === 2 || t === 3)) return pick.sort((a, b) => a - b);
+  }
+  return [0, 1, 2, 3, 6];
+}
+export const isWeekend = date => [0, 6].includes(new Date(date + 'T00:00:00Z').getUTCDay());
+export function twistsFor(date) {
+  const first = twistIndex(date);
+  return isWeekend(date) ? [first, (first + 5) % TWISTS.length] : [first];
+}
+// One arena per day too. Arena and twist cycle separately, so the same pair returns only every 45 days.
+export const ARENAS = [
+  {id:'gate', name:'Main Gate', text:'A clear day at the gate. Classic siege rules.'},
+  {id:'night', name:'Night Raid', text:'Dark campus. Glowing orbs give 35 energy instead of 25.'},
+  {id:'storm', name:'Monsoon Storm', text:'Lightning strikes the lead robot every 8 s, but orbs wash away fast.'},
+  {id:'heat', name:'Heatwave', text:'Robots overheat and slowly lose health, but cards recharge 25% slower.'},
+  {id:'fog', name:'Winter Fog', text:'Thick fog hides the far half of the road. Watch for glowing red eyes!'},
+];
+const dayIndex = date => Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000);
+export const twistIndex = date => ((dayIndex(date) % TWISTS.length) + TWISTS.length) % TWISTS.length;
+export const arenaIndex = date => ((dayIndex(date) % ARENAS.length) + ARENAS.length) % ARENAS.length;
+const alive = enemy => enemy.dead === undefined;
+const airborne = hero=>hero.flyT>0 || hero.lift>.5;
+const ready = hero=>hero.type>=6 && hero.flyT<=0 && hero.lift<.05 && hero.flyCd<=0 && hero.stun<=0;
+const near = (a,b) => Math.abs(a-b)<=1;
+function seedFrom(text) {
+  let seed=2166136261;
+  for(const code of text) seed=Math.imul(seed^code.charCodeAt(0),16777619);
+  return seed>>>0;
+}
+function rng(seed) {
+  return () => {
+    seed=(seed+0x6D2B79F5)|0;
+    let t=Math.imul(seed^(seed>>>15),1|seed);
+    t=t+Math.imul(t^(t>>>7),61|t)^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+export class Defense {
+  tw(id) { return this.twists.includes(id); }
+  cost(type) { return Math.round(HERO[type].cost * (this.single && HERO[type].level === 2 ? .75 : 1) / 5) * 5 + (this.tw(12) ? 25 : 0); }
+  pool(type) { return this.single ? 0 : HERO[type].level - 1; }
+  canBuild(lane, col) { const k = lane * 9 + col; return !this.blocked.has(k) && (!this.water.has(lane) || this.rafts.has(k)); }
+  /** Shades stay hidden until a defender is close, Divers while underwater; a hex reveals both. */
+  visible(v) {
+    if (v.hexUntil > this.t) return true;
+    if (v.type === DIVER && v.under) return false;
+    if (v.type !== SHADE) return true;
+    return this.heroes.some(h => Math.abs(h.lane - v.lane) <= 1 && Math.abs(h.x - v.x) < COL * 2.6);
+  }
+  constructor(date, mode='daily', options={}) {
+    this.date=date; this.mode=mode;
+    const L=this.lvl=mode==='level'?options.level:null;
+    const key=mode==='classic'?date+'-'+Math.random():L?'level-'+L.id:date;
+    this.duration=mode==='drill'?DRILL_SECONDS:L?L.duration:240;
+    // one energy pool and a fixed roster in the Drill (daily squad) and in campaign levels
+    this.single=mode==='drill'||Boolean(L);
+    this.roster=mode==='drill'?squadFor(date):L?L.roster:null;
+    this.blocked=new Set(L?.blocked||[]);this.water=new Set(L?.water||[]);this.rafts=new Set(L?.rafts||[]);this.conveyor=new Set(L?.conveyor||[]);
+    this.special=L?.special||null;this.beltT=9;this.lostHeroes=0;
+    this.random=rng(seedFrom(key));
+    this.twists=L?[]:mode==='classic'?[Math.floor(rng(seedFrom(key+'-twist'))()*TWISTS.length)]:twistsFor(date);
+    if(Array.isArray(options.twists))this.twists=options.twists;
+    this.twistId=this.twists[0];
+    this.twist=TWISTS[this.twistId]??{name:L?.name||'',text:L?.goal||''};
+    this.twist2=this.twists[1]===undefined?null:TWISTS[this.twists[1]];
+    this.meteorT=mode==='drill'?7:9;this.meteors=[];
+    this.arenaId=L?options.arena??0:mode==='classic'?Math.floor(rng(seedFrom(key+'-arena'))()*ARENAS.length):arenaIndex(date);
+    this.arena=ARENAS[this.arenaId]??{id:'zone',name:L?.name||'',text:L?.goal||''};
+    if(L&&L.special==='surge')this.arenaId=2; // the monsoon surge brings the lightning
+    this.bonus=Math.max(0,Math.min(100,options.bonus|0));
+    this.orbValue=this.arenaId===1?35:25;
+    this.stormT=6;this.heatT=4;this.spawnCount=0;this.goldKills=0;
+    this.events=[];
+    this.orbRandom=rng(seedFrom(key+'-orbs'));
+    this.waveRandom=rng(seedFrom(key+'-waves'));
+    this.t=-3.2; this.status='play'; this.level=1; this.score=0; this.kills=0;
+    this.defenderKills=0; this.deployments=0;
+    this.energy=[(L?L.energy:mode==='drill'?150:25)+(this.tw(5)?100:0)+this.bonus,0]; this.cool=Array(8).fill(0);
+    this.heroes=[]; this.enemies=[]; this.pending=[]; this.orbs=[]; this.shots=[];
+    this.enemyShots=[]; this.stones=[]; this.fx=[]; this.queue=[];
+    this.drones=Array.from({length:5},()=>({available:true,x:-1,hit:new Set()}));
+    this.cadence=(L?L.spawns:mode==='drill'?DRILL.cadence:[[0,9,8.5,3.2],[2,22,10,5],[4,36,12,7],[5,78,12,7]]).slice();
+    if(this.tw(7))this.cadence.push(mode==='drill'?[1,4,3.2,1.8]:[1,12,6,3.5]);
+    this.nextSpawn=this.cadence.map(c=>c[1]);
+    this.warnTimes=L?L.waves.map(w=>w.at).concat(L.boss?[L.boss]:[]):mode==='drill'?[DRILL.wave1,DRILL.wave2]:[56,102,120]; this.orbTimes=[.4,71];
+    this.levelWaves=L?L.waves.map(w=>({...w,done:false})):[];
+    this.wave1=false;this.wave2=false;this.bossShown=false;this.bossHint=false;this.flyHint=false;
+    this.combo=0;this.comboT=0;this.rally=0;this.banner='';this.bannerUntil=0;
+    this.selected=null;this.sell=false;this.endAt=null;this.won=false;
+  }
+  notice(text) {this.banner=text;this.bannerUntil=this.t+3.4;}
+  ev(kind,data={}) {if(this.events.length<300)this.events.push({kind,...data});}
+  effect(x,y,targetX,targetY,color,ttl=.27,width=6) {
+    this.fx.push({x,y,targetX,targetY,color,ttl,max:ttl,width});
+  }
+  orb(type,x,start=100,landing=null) {
+    const lucky=this.tw(11)&&this.orbRandom()<.2;
+    this.orbs.push({type,x,y:start,land:landing??(ROAD+30+this.orbRandom()*(ROW*5-60)),life:this.arenaId===2?6:9,collect:0,lucky});
+  }
+  cardBlock(type) {
+    const spec=HERO[type];
+    if(this.roster&&!this.roster.includes(type))return 'squad';
+    if(!this.single&&spec.level>this.level)return 'locked';
+    if(this.cool[type]>0)return 'cooldown';
+    if(this.energy[this.pool(type)]<this.cost(type))return 'energy';
+    return null;
+  }
+  select(type) {
+    if(this.status!=='play'||this.t<0) return false;
+    const spec=HERO[type], block=this.cardBlock(type);
+    if(block) {
+      this.notice(block==='squad'?(this.lvl?'Not unlocked yet':'Not in today’s squad'):block==='locked'?'Unlocks in Level 2':block==='cooldown'?'Card recharging':`Need ${this.cost(type)} ${this.pool(type)?'cyan':'purple'} energy`);
+      return false;
+    }
+    this.sell=false; this.selected=this.selected===type?null:type; return true;
+  }
+  place(lane,col) {
+    const type=this.selected;
+    if(type===null||this.status!=='play'||this.t<0||lane<0||lane>=5||col<0||col>=9||
+      this.heroes.some(h=>h.lane===lane&&h.col===col)) return false;
+    if(!this.canBuild(lane,col)){this.notice(this.water.has(lane)?'Build on a raft in the water lanes':'Can’t build on a skylight');return false;}
+    const spec=HERO[type];
+    if(this.cardBlock(type)) return false;
+    this.energy[this.pool(type)]-=this.cost(type);this.cool[type]=spec.cd*(this.single&&spec.level===2?.8:1);
+    const maxHp=this.tw(6)?spec.hp/2:spec.hp;
+    this.heroes.push({type,lane,col,x:center(col),y:foot(lane),hp:maxHp,maxHp,charge:0,fireT:.5,
+      poseUntil:0,attackUntil:0,flyT:0,flyCd:4,lift:0,launch:0,airShotT:0,stun:0});
+    this.deployments++;this.selected=null;this.ev('deploy',{type,x:center(col),y:foot(lane)});return true;
+  }
+  sellHero(h) {
+    this.energy[this.pool(h.type)]+=Math.floor(HERO[h.type].cost/2);
+    this._selling=true;this.removeHero(h);this._selling=false;this.sell=false;
+  }
+  removeHero(h) {
+    this.heroes=this.heroes.filter(item=>item!==h);
+    if(!this._selling)this.lostHeroes++;
+    this.ev(this._selling?'sell':'heroLost',{type:h.type,x:h.x,y:h.y});
+    this.effect(h.x-20,h.y-25,h.x+12,h.y-55,'#ff9a81',.34,8);
+  }
+  spawn(type,lane,x=SPAWN, queue=this.enemies) {
+    if(lane===-1) lane=type===DIVER&&this.water.size?[...this.water][Math.floor(this.waveRandom()*this.water.size)]:Math.floor(this.waveRandom()*LANES);
+    const spec=ENEMY[type], maxHp=type!==BREAKER&&this.tw(2)?Math.round(spec.hp*1.3):spec.hp, v={type,lane,x,hp:maxHp,maxHp,slow:0,freeze:0,hexUntil:0,knock:0,attack:0,shot:0,
+      ability:type===BREAKER?4:0,summon:0,blast:0,warn:-1,teleported:false,rage:false,flash:0};
+    if(this.tw(8)&&[0,2,4,5].includes(type)&&++this.spawnCount%5===0){v.gold=true;v.hp=v.maxHp=Math.round(v.maxHp*1.5);}
+    if(type!==BREAKER&&this.tw(9)){v.size=1.3;v.pace=this.mode==='drill'?1:.85;v.hp=v.maxHp=Math.round(v.maxHp*1.6);}
+    if(type!==BREAKER&&this.tw(10)){v.size=.72;v.pace=1.25;v.hp=v.maxHp=Math.max(1,Math.ceil(v.maxHp*.5));}
+    if(type===JET)v.fly=true;
+    if(type===DIVER){v.dive=2+this.waveRandom()*3;v.under=false;}
+    if(type===SHIELD)v.shield=10;
+    if(type===BREAKER&&this.lvl)v.hp=v.maxHp=160;
+    queue.push(v);
+    if(type===2&&this.waveRandom()<.6) for(const adjacent of [lane-1,lane+1]) {
+      if(adjacent>=0&&adjacent<5)this.spawn(3,adjacent,x+30,queue);
+    }
+    return v;
+  }
+  hugeWave(count,maul,types=null) {
+    this.ev('wave');
+    for(let i=0;i<count;i++){
+      const n=this.waveRandom();
+      this.queue.push({at:this.t+2+i*.65,type:maul&&i%5===0?5:types?types[i%types.length]:n<.45?0:n<.78?2:4});
+    }
+  }
+  lose(reason) {
+    if(this.endAt!==null)return;
+    this.reason=reason;this.endAt=this.t+1.6;this.notice(reason);this.ev('lose');
+  }
+  damage(v,amount,heroType=null,opts={}) {
+    if(!alive(v))return;
+    if(heroType!==null&&heroType!==SWAG&&v.hexUntil>this.t)amount++;
+    if(heroType!==null&&this.tw(6))amount*=2;
+    if(v.type===JET&&opts.ground)amount*=.5;
+    if(v.type===SHIELD&&v.shield>0&&opts.front){const soak=Math.min(v.shield,amount);v.shield-=soak;amount-=soak;v.flash=.08;
+      this.ev('shieldHit',{x:v.x-40,y:foot(v.lane)-ENEMY[v.type].height*.55,broke:v.shield<=0});if(amount<=0)return;}
+    if(v.type===BREAKER){
+      if(heroType===7)amount*=2;
+      if(heroType!==6&&heroType!==7){if(v.hp>60){v.hp=Math.max(60,v.hp-amount);v.flash=.12;this.ev('hit',{x:v.x,y:foot(v.lane)-ENEMY[v.type].height*.6,amount,boss:true});}return;}
+    }
+    v.hp-=amount;v.flash=.12;
+    this.ev('hit',{x:v.x,y:foot(v.lane)-ENEMY[v.type].height*.6,amount,boss:v.type===BREAKER});
+    if(v.hp<=0){
+      if(heroType!==null&&v.type!==3){this.defenderKills++;if(v.gold)this.goldKills++;if(this.special==='outage'){this.energy[0]+=25;this.ev('lucky',{x:v.x,y:foot(v.lane)-60,type:0});}}
+      this.destroy(v);
+    }
+  }
+  destroy(v) {
+    v.dead=this.t;
+    const spec=ENEMY[v.type];
+    if(v.type===3){this.score+=spec.score;this.ev('poof',{x:v.x,y:foot(v.lane)});return;}
+    this.kills++;
+    this.rally=Math.min(1,this.rally+spec.score/500);
+    const chance=({0:.04,2:.08,4:.16,5:.4})[v.type]??0;
+    if(this.random()<chance)this.stones.push({kind:Math.floor(this.random()*6),x:v.x,y:foot(v.lane)-70,life:10});
+    this.combo=this.comboT>0?this.combo+1:1;
+    this.comboT=1.1;
+    const gained=spec.score*Math.min(this.tw(4)?8:5,this.combo);
+    this.score+=gained*(v.gold?3:1);
+    this.ev('kill',{x:v.x,y:foot(v.lane),type:v.type,combo:this.combo,gained:gained*(v.gold?3:1)});
+    if(v.gold){
+      this.ev('gold',{x:v.x,y:foot(v.lane)-ENEMY[v.type].height*.5});
+      for(let i=0;i<3;i++)this.orb(0,v.x+(i-1)*44,foot(v.lane)-90,foot(v.lane)-30-i*12);
+    }
+    this.effect(v.x-24,foot(v.lane)-50,v.x+26,foot(v.lane)-58,'#ffba82',.35,14);
+    if(v.type===0){
+      for(let i=0;i<2;i++)this.spawn(1,v.lane,v.x+30+i*46,this.pending).knock=120+i*80;
+    }
+    if(this.special!=='laststand'&&this.special!=='outage'&&this.random()<.18&&v.type!==1)this.orb(this.level===2&&this.random()<.5?1:0,v.x,foot(v.lane)-65,foot(v.lane)-40);
+    if(v.type===BREAKER&&this.endAt===null){
+      this.won=true;this.finishTime=this.t;this.endAt=this.t+2.6;
+      for(const enemy of this.enemies.filter(alive)){enemy.dead=this.t;this.kills++;this.score+=ENEMY[enemy.type].score;}
+      this.score+=Math.floor(Math.max(0,240-this.t))*10+this.drones.filter(d=>d.available).length*150;
+      this.notice(this.lvl?'Breaker is defeated · The campus is safe!':'Breaker is defeated · MIST still stands');
+      this.ev('bossDown',{x:v.x,y:foot(v.lane)});
+    }
+  }
+  focusTarget(h,special=false) {
+    const visible=this.enemies.filter(v=>alive(v)&&v.x<W-20&&this.visible(v));
+    const boss=visible.find(v=>v.type===BREAKER);
+    if(boss)return boss;
+    if(special)return visible.sort((a,b)=>ENEMY[b.type].hp-ENEMY[a.type].hp)[0];
+    const distance=v=>Math.abs(v.lane-h.lane)*300+v.x-h.x;
+    return visible.filter(v=>v.x>=h.x-40).sort((a,b)=>distance(a)-distance(b))[0];
+  }
+  attackInAir(h,special=false) {
+    const target=this.focusTarget(h,special), spec=HERO[h.type];
+    h.airShotT=target?.type===BREAKER?spec.fire*.6:spec.fire;
+    if(!target)return;
+    const y=h.y-h.lift*185-spec.height*.66;
+    this.effect(h.x+26,y,target.x-10,foot(target.lane)-ENEMY[target.type].height*.55,spec.color,special?1:.28,special?30:9);
+    this.damage(target,special?(h.type===7?8:6):spec.dmg,h.type);
+  }
+  canFly(h) {return ready(h);}
+  fly(h) {
+    if(!ready(h))return false;
+    h.flyT=h.type===7?7:4.5;h.launch=.17;h.airShotT=.35;this.ev('fly',{x:h.x,y:h.y});return true;
+  }
+  power(h) {
+    if(h.charge<1||this.status!=='play')return false;
+    h.charge=0;h.poseUntil=this.t+.7;
+    this.ev('power',{type:h.type,x:h.x,y:h.y-h.lift*185-HERO[h.type].height*.5});
+    const spec=HERO[h.type], y=h.y-spec.height*.55;
+    this.notice(spec.power);
+    if(airborne(h)){this.attackInAir(h,true);return true;}
+    const foes=this.enemies.filter(alive), lane=foes.filter(v=>v.lane===h.lane&&v.x>h.x-20);
+    const blast=(v,dmg)=>{this.effect(h.x+24,y,v.x,foot(v.lane)-ENEMY[v.type].height*.5,spec.color,.65,16);this.damage(v,dmg,h.type);};
+    switch(h.type){
+      case 0: case 6: case 7:
+        this.effect(h.x+24,y,W+60,y,spec.color,1,h.type===7?34:26);
+        lane.forEach(v=>this.damage(v,h.type===0?7:h.type===6?5:8,h.type));break;
+      case 1:
+        lane.filter(v=>v.x<W).forEach(v=>{v.freeze=v.type===BREAKER?1.5:4;this.effect(h.x+20,y,v.x,foot(v.lane)-60,'#f4faff',.6);});break;
+      case 2:
+        foes.filter(v=>near(v.lane,h.lane)&&v.x<=W-20).forEach(v=>blast(v,3));break;
+      case 3:
+        foes.filter(v=>near(v.lane,h.lane)&&v.x>h.x-20).forEach(v=>{blast(v,3);if(alive(v)&&v.type!==BREAKER)v.knock=320;});break;
+      case 4:
+        lane.filter(v=>v.x<W&&v.type!==BREAKER).forEach(v=>{this.effect(v.x,foot(v.lane)-70,v.x+100,foot(v.lane)-70,spec.color,.65,13);v.x=Math.min(SPAWN-10,v.x+400);});break;
+      case SWAG:
+        foes.filter(v=>v.x<W-10&&v.x>GATE).sort((a,b)=>a.x-b.x).slice(0,7).forEach(v=>{
+          blast(v,6);
+          if(alive(v))v.hexUntil=this.t+HEX_SECONDS;
+        });
+        break;
+    }
+    return true;
+  }
+  useRally() {
+    if(this.rally<1||this.status!=='play')return false;
+    this.rally=0;
+    for(const h of this.heroes){h.charge=1;h.hp=h.maxHp;}
+    this.notice('Defender Rally · Healed and charged');return true;
+  }
+  useStone(s) {
+    s.life=0;this.notice(STONES[s.kind]+' Core');this.ev('stone',{x:s.x,y:s.y});
+    const foes=this.enemies.filter(v=>alive(v)&&v.x<W-10);
+    if(s.kind===0)this.enemies.filter(alive).forEach(v=>v.freeze=v.type===BREAKER?2:6);
+    if(s.kind===1)this.enemies.filter(v=>alive(v)&&v.x<W).forEach(v=>this.damage(v,6));
+    if(s.kind===2)this.enemies.filter(v=>alive(v)&&v.type!==BREAKER).forEach(v=>v.knock=520);
+    if(s.kind===3)foes.filter(v=>v.type!==BREAKER).slice(0,4).forEach(v=>{v.dead=this.t;this.orb(this.level===2&&this.random()<.5?1:0,v.x,foot(v.lane)-60,foot(v.lane)-40);});
+    if(s.kind===4)this.heroes.forEach(h=>h.hp=h.maxHp);
+    if(s.kind===5)this.heroes.forEach(h=>h.charge=1);
+  }
+  collect(o) {if(!o.collect){o.collect=.0001;o.fromX=o.x;o.fromY=o.y;}}
+  click(x,y,orbRadius=36) {
+    if(this.status!=='play'||this.t<0)return;
+    const o=this.orbs.find(o=>!o.collect&&Math.hypot(o.x-x,o.y-y)<orbRadius);
+    if(o){this.collect(o);return;}
+    const s=this.stones.find(s=>s.life>0&&Math.hypot(s.x-x,s.y-y)<35);
+    if(s){this.useStone(s);return;}
+    const wing=this.heroes.find(h=>ready(h)&&Math.hypot(x-h.x-40,y-h.y+HERO[h.type].height+44)<34);
+    if(wing){this.fly(wing);return;}
+    const lane=Math.floor((y-ROAD)/ROW), col=Math.floor((x-GRID)/COL);
+    const unit=this.heroes.findLast(h=>Math.abs(x-h.x)<51&&y<h.y-h.lift*185+15&&y>h.y-h.lift*185-HERO[h.type].height-13);
+    if(unit&&this.sell){this.sellHero(unit);return;}
+    if(unit&&unit.charge>=1){this.power(unit);return;}
+    this.place(lane,col);
+  }
+  levelEvents() {
+    const L=this.lvl, spawning=this.t<this.duration;
+    for(const w of this.levelWaves)if(!w.done&&this.t>=w.at){w.done=true;this.hugeWave(w.size,w.maul,w.types||null);}
+    if(L.boss&&!this.bossShown&&this.t>=L.boss){this.bossShown=true;this.spawn(BREAKER,2);this.ev('boss');this.notice('Breaker has arrived');}
+    if(this.endAt!==null)return;
+    if(this.arenaId===2&&this.t>=this.stormT){
+      this.stormT=this.t+8;
+      const v=this.enemies.filter(v=>alive(v)&&v.x<W-30&&v.type!==BREAKER).sort((a,b)=>a.x-b.x)[0];
+      if(v){this.ev('lightning',{x:v.x,y:foot(v.lane)-ENEMY[v.type].height*.5});this.damage(v,8);}
+    }
+    if(this.conveyor.size&&this.t>=this.beltT){ // conveyor belts slide defenders one tile toward the robots
+      this.beltT=this.t+9;this.ev('belt');
+      for(const h of [...this.heroes].filter(h=>this.conveyor.has(h.lane)).sort((a,b)=>b.col-a.col)){
+        if(h.col>=8){this.energy[0]+=Math.floor(HERO[h.type].cost/2);this._selling=true;this.removeHero(h);this._selling=false;this.notice('A defender rode off the belt · half refunded');continue;}
+        if(this.heroes.some(o=>o.lane===h.lane&&o.col===h.col+1))continue;
+        h.col++;h.x=center(h.col);
+      }
+    }
+    if(spawning){
+      for(let i=0;i<this.cadence.length;i++){
+        const [type,start,early,late]=this.cadence[i];
+        if(this.t>=this.nextSpawn[i]){
+          this.spawn(type,-1);
+          const k=Math.min(1,Math.max(0,(this.t-start)/Math.max(30,this.duration===Infinity?90:this.duration-10)));
+          this.nextSpawn[i]=this.t+(early+(late-early)*k)*(.85+this.waveRandom()*.3)*(this.bossShown?1.4:1);
+        }
+      }
+    }
+    for(const wave of this.queue.filter(w=>w.at<=this.t))this.spawn(wave.type,-1);
+    this.queue=this.queue.filter(w=>w.at>this.t);
+    if(this.special!=='laststand'&&this.special!=='outage'&&this.t>=this.orbTimes[0]){
+      this.orb(0,GRID+40+this.orbRandom()*(COL*COLS-80));
+      this.orbTimes[0]=this.t+2+this.orbRandom()*.9;
+    }
+    // past the time limit no new robots come; clear the road to win
+    if(!spawning&&!L.boss&&!this.queue.length&&!this.pending.length&&!this.enemies.some(alive)){
+      this.won=true;this.finishTime=this.t;this.endAt=this.t+1.2;this.notice('Level cleared!');this.ev('cleared');
+    }
+  }
+  earlyEvents() {
+    if(this.lvl){this.levelEvents();return;}
+    if(this.level===1&&this.t>=70) {
+      this.level=2;this.orbTimes[1]=this.t+.5;this.ev('level');this.notice('Level 2 · Portal, Swag, Aj and Raks use cyan orbs');
+    }
+    const drill=this.mode==='drill';
+    if(!this.wave1&&this.t>=(drill?DRILL.wave1:56)){this.wave1=true;this.hugeWave(drill?DRILL.wave1Size:8,false);}
+    if(!this.wave2&&this.t>=(drill?DRILL.wave2:102)){this.wave2=true;this.hugeWave(drill?DRILL.wave2Size:13,true);}
+    if(!this.bossHint&&this.t>=114){this.bossHint=true;this.notice('Breaker incoming · Aj or Raks can finish him');}
+    if(this.endAt!==null)return;
+    if(this.arenaId===2&&this.t>=this.stormT){
+      this.stormT=this.t+8;
+      const v=this.enemies.filter(v=>alive(v)&&v.x<W-30&&v.type!==BREAKER).sort((a,b)=>a.x-b.x)[0];
+      if(v){this.ev('lightning',{x:v.x,y:foot(v.lane)-ENEMY[v.type].height*.5});this.damage(v,8);}
+    }
+    if(this.arenaId===3&&this.t>=this.heatT){
+      this.heatT=this.t+4;
+      for(const v of this.enemies.filter(v=>alive(v)&&v.x<W-30&&v.type!==BREAKER&&v.type!==3))this.damage(v,1);
+    }
+    if(this.tw(13)&&this.t>=this.meteorT&&this.heroes.length){ // meteors only come once you are defending // pick a target now, crash 1.4 s later
+      this.meteorT=this.t+(drill?7:9);
+      const v=this.enemies.filter(v=>alive(v)&&v.x<W-60&&v.x>GRID+COL).sort(()=>this.waveRandom()-.5)[0];
+      if(v){const m={x:v.x-ENEMY[v.type].speed*1.2,lane:v.lane,at:this.t+1.4};this.meteors.push(m);this.ev('meteorWarn',{x:m.x,y:foot(m.lane)});}
+    }
+    for(const m of this.meteors.filter(m=>m.at<=this.t)){
+      this.ev('meteor',{x:m.x,y:foot(m.lane)});
+      for(const v of this.enemies.filter(v=>alive(v)&&v.type!==BREAKER&&Math.abs(v.lane-m.lane)<=1&&Math.abs(v.x-m.x)<(v.lane===m.lane?130:70)))this.damage(v,v.lane===m.lane?4:2);
+    }
+    this.meteors=this.meteors.filter(m=>m.at>this.t);
+    const cadence=this.cadence;
+    const ramp=drill?DRILL.ramp:100;
+    for(let i=0;i<cadence.length;i++){
+      const [type,start,early,late]=cadence[i];
+      if(this.t>=this.nextSpawn[i]){
+        this.spawn(type,-1);
+        const k=Math.min(1,Math.max(0,(this.t-start)/ramp));
+        this.nextSpawn[i]=this.t+(early+(late-early)*k)*(.85+this.waveRandom()*.3)*(this.bossShown?1.3:1)*(this.tw(10)?.6:1);
+      }
+    }
+    if(!this.bossShown&&this.t>=120){
+      this.bossShown=true;this.spawn(BREAKER,2);this.status='boss';this.ev('boss');this.notice('Breaker has arrived');
+    }
+    for(const wave of this.queue.filter(w=>w.at<=this.t))this.spawn(wave.type,-1);
+    this.queue=this.queue.filter(w=>w.at>this.t);
+    for(let i=0;i<this.level;i++)if(this.t>=this.orbTimes[i]){
+      this.orb(i,GRID+40+this.orbRandom()*(COL*COLS-80));
+      this.orbTimes[i]=this.t+((i?2.2:2)+this.orbRandom()*.9)*(this.tw(1)?.55:1);
+    }
+    if(this.t>=240)this.lose('Time’s up · Breaker took MIST');
+  }
+  advanceHeroes(dt) {
+    this.cool=this.cool.map(n=>Math.max(0,n-dt*(this.arenaId===3?.75:1)));
+    for(const h of this.heroes){
+      const spec=HERO[h.type];
+      h.stun=Math.max(0,h.stun-dt);
+      h.charge=Math.min(1,h.charge+dt/(h.type===5?26:16)*(this.tw(3)?1.5:1));
+      if(h.type>=6){
+        if(h.flyT>0&&h.launch>0)h.launch-=dt;
+        else if(h.flyT>0){h.flyT-=dt;h.lift=Math.min(1,h.lift+dt*1.9);h.airShotT-=dt;if(h.lift>.6&&h.airShotT<=0)this.attackInAir(h);}
+        else if(h.lift>0){h.lift=Math.max(0,h.lift-dt*1.45);if(!h.lift)h.flyCd=9;}
+        else if(h.flyCd>0){h.flyCd-=dt;if(h.flyCd<=0&&!this.flyHint){this.flyHint=true;this.status='flight';}}
+      }
+      if(airborne(h)||h.stun>0)continue;
+      h.fireT-=dt;
+      if(h.fireT>0)continue;
+      const lanes=h.type===3?[h.lane-1,h.lane,h.lane+1]:[h.lane];
+      for(const lane of lanes){
+        if(!this.enemies.some(v=>alive(v)&&v.lane===lane&&v.x>h.x-30&&v.x<W-30&&this.visible(v)))continue;
+        this.shots.push({type:h.type,lane,x:h.x+34,y:foot(lane)-spec.height*.55,remaining:h.type===3?2:1,hit:new Set()});
+        h.fireT=spec.fire*(this.tw(12)?.6:1);h.attackUntil=this.t+.17;this.ev('shot',{type:h.type});
+      }
+      h.fireT=Math.max(0,h.fireT);
+    }
+  }
+  advanceShots(dt) {
+    for(const shot of this.shots){
+      shot.x+=HERO[shot.type].speed*dt;
+      for(const v of this.enemies){
+        if(!alive(v)||v.lane!==shot.lane||v.x>W-10||shot.hit.has(v)||Math.abs(v.x-shot.x)>(v.type===BREAKER?55:33)||!this.visible(v))continue;
+        shot.hit.add(v);this.damage(v,HERO[shot.type].dmg,shot.type,{ground:shot.type!==2,front:true});
+        if(shot.type===1)v.slow=2.5;
+        if(--shot.remaining<=0)break;
+      }
+    }
+    this.shots=this.shots.filter(s=>s.remaining>0&&s.x<W+120);
+    for(const shot of this.enemyShots){
+      shot.x+=shot.speed*dt;
+      const h=this.heroes.find(h=>h.lane===shot.lane&&!airborne(h)&&Math.abs(shot.x-h.x)<=24);
+      if(h){shot.dead=true;if(h.type!==3){h.hp-=shot.damage;if(h.hp<=0)this.removeHero(h);}}
+    }
+    this.enemyShots=this.enemyShots.filter(x=>!x.dead&&x.x>GATE);
+  }
+  bossPowers(v,dt){
+    if(v.x>W-60||this.endAt!==null)return;
+    v.ability+=dt;v.summon+=dt;v.blast+=dt;
+    if(v.warn>=0){
+      v.warn-=dt;
+      if(v.warn<0){
+        const shield=this.heroes.filter(h=>h.type===3&&h.lane===v.lane&&h.x<v.x&&!airborne(h)).sort((a,b)=>b.x-a.x)[0];
+        const stop=shield?shield.x+30:GATE;
+        this.effect(stop,foot(v.lane)-108,v.x-40,foot(v.lane)-108,'#db80ff',1,46);
+        this.heroes.filter(h=>h.lane===v.lane&&h.x<v.x&&h.x>stop&&!airborne(h)).forEach(h=>this.removeHero(h));
+        if(shield)shield.hp=Math.max(1,shield.hp-12);
+        this.notice('Reactor blast');this.ev('blast',{lane:v.lane});
+      }
+    }else if(v.blast>=17){v.blast=0;v.warn=1.8;this.ev('warn');this.notice('Reactor charging · Fly or use Mushi’s shield');}
+    if(v.ability>=(this.lvl?20:12)&&this.heroes.length){
+      v.ability=0;
+      let pool=this.heroes.filter(h=>h.x<v.x&&!airborne(h));
+      if(!pool.length)pool=this.heroes.filter(h=>!airborne(h));
+      if(pool.length){this.removeHero(pool[Math.floor(this.random()*pool.length)]);this.notice('Breaker snapped a defender');}
+    }
+    if(v.summon>=(this.lvl?18:14)){
+      v.summon=0;
+      for(const delta of [-1,1])this.spawn([0,2,4,5][Math.floor(this.random()*4)],Math.max(0,Math.min(4,v.lane+delta)),v.x+40,this.pending);
+      this.notice('Breaker summoned reinforcements');
+    }
+  }
+  advanceEnemies(dt){
+    for(const v of this.enemies){
+      if(!alive(v))continue;
+      const spec=ENEMY[v.type];
+      v.flash=Math.max(0,v.flash-dt);v.slow=Math.max(0,v.slow-dt);
+      if(v.knock>0){v.x=Math.min(SPAWN,v.x+v.knock*dt);v.knock=Math.max(0,v.knock-900*dt);}
+      if(v.freeze>0){v.freeze-=dt;continue;}
+      if(v.type===4&&v.hp<spec.hp/2)v.rage=true;
+      if(v.type===BREAKER)this.bossPowers(v,dt);
+      if(v.type===DIVER){v.dive-=dt;if(v.dive<=0){v.under=!v.under;v.dive=v.under?2:3.2+this.waveRandom()*2;if(v.under&&v.hexUntil<=this.t)this.ev('dive',{x:v.x,y:foot(v.lane)});}if(v.hexUntil>this.t)v.under=false;}
+      if(v.type===JET){ // flies over defenders, dropping a small bomb on the ones below
+        v.ability+=dt;const below=this.heroes.find(h=>h.lane===v.lane&&!airborne(h)&&Math.abs(h.x-v.x)<40);
+        if(below&&v.ability>=1.6){v.ability=0;below.hp-=2;this.ev('bomb',{x:below.x,y:below.y-40});if(below.hp<=0)this.removeHero(below);}
+      }
+      const blocker=()=>v.fly||v.under?null:this.heroes.filter(h=>h.lane===v.lane&&!airborne(h)&&v.x-h.x>-20&&v.x-h.x<(v.type===BREAKER?84:58)).sort((a,b)=>b.x-a.x)[0];
+      let h=blocker();
+      if(h&&v.type===2&&!v.teleported){v.teleported=true;v.x=Math.max(GATE+70,h.x-150);h=blocker();}
+      const rage=v.rage?1.6:1;
+      if(h){
+        h.hp-=spec.dps*rage*dt;
+        if(v.type===5){v.ability+=dt;if(v.ability>=5){
+          v.ability=0;h.hp-=6;this.heroes.filter(h=>h.lane===v.lane&&!airborne(h)&&v.x-h.x>-20&&v.x-h.x<320).forEach(h=>h.stun=2.5);
+          this.notice('Maul’s hammer smash');
+        }}
+        if(h.hp<=0)this.removeHero(h);
+      }else{
+        const ranged=({0:[6,1,-700,'#ff6559'],2:[5,1,-620,'#71ff96'],4:[4,1.5,-560,'#ff9b52']})[v.type];
+        if(ranged&&v.x<W-40){
+          v.shot+=dt;
+          if(v.shot>=ranged[0]&&this.heroes.some(h=>h.lane===v.lane&&!airborne(h)&&h.x<v.x&&v.x-h.x<700)){
+            v.shot=0;this.enemyShots.push({lane:v.lane,x:v.x-30,y:foot(v.lane)-spec.height*.6,damage:ranged[1],speed:ranged[2],color:ranged[3]});
+          }
+        }
+        if(this.endAt===null||this.won)v.x-=spec.speed*rage*(v.slow>0?.5:1)*(this.tw(0)?(this.mode==='drill'?1.1:1.2):1)*(this.mode==='drill'?DRILL.speed:1)*(v.pace??1)*(this.lvl?this.lvl.speed:1)*(this.water.has(v.lane)&&v.type!==DIVER?.8:1)*dt;
+      }
+      if(v.x<GATE+24&&this.endAt===null){
+        const d=this.drones[v.lane];
+        if(v.type===BREAKER)this.lose('Breaker breached the MIST gate');
+        else if(d.x>=0)continue;
+        else if(d.available){d.available=false;d.x=GATE-10;this.notice('MIST security drone launched');this.ev('drone',{lane:v.lane});}
+        else this.lose(spec.name+' broke through the MIST gate');
+      }
+    }
+    this.enemies.push(...this.pending);this.pending=[];
+    this.enemies=this.enemies.filter(v=>alive(v)||this.t-v.dead<=.7);
+  }
+  advanceDrones(dt){
+    this.drones.forEach((d,lane)=>{
+      if(d.x<0)return;
+      d.x+=950*dt;
+      for(const v of this.enemies){
+        if(v.lane!==lane||!alive(v)||Math.abs(v.x-d.x)>40||d.hit.has(v))continue;
+        d.hit.add(v);
+        if(v.type===BREAKER)v.x=Math.min(SPAWN,v.x+150);else this.destroy(v);
+      }
+      if(d.x>W+90)d.x=-1;
+    });
+  }
+  tick(dt){
+    if(this.status!=='play')return;
+    const previous=this.t;this.t+=dt;
+    if(this.t<0)return;
+    
+    if(this.mode==='drill'&&this.t>=this.duration-1e-9&&this.endAt===null){
+      this.won=true;
+      this.finishTime=this.duration;
+      this.status='result';
+      return;
+    }
+    if(this.endAt!==null&&this.t>=this.endAt){
+      this.status='result';
+      return;
+    }
+    this.comboT=Math.max(0,this.comboT-dt);
+    this.earlyEvents();this.advanceHeroes(dt);this.advanceShots(dt);this.advanceEnemies(dt);
+    for(const o of this.orbs){
+      if(o.collect){
+        o.collect+=dt/.5;
+        const p=Math.min(1,o.collect**2);
+        o.x=o.fromX+((o.type?194:56)-o.fromX)*p;o.y=o.fromY+(52-o.fromY)*p;
+        if(o.collect>=1){o.life=0;this.energy[o.type]+=this.orbValue*(o.lucky?3:1);this.ev(o.lucky?'lucky':'orb',{type:o.type,x:o.x,y:o.y});}
+      }else if(o.y<o.land)o.y=Math.min(o.land,o.y+120*dt);else o.life-=dt;
+    }
+    this.orbs=this.orbs.filter(o=>o.life>0);
+    this.stones.forEach(s=>s.life-=dt);this.stones=this.stones.filter(s=>s.life>0);
+    this.advanceDrones(dt);
+    this.fx.forEach(e=>e.ttl-=dt);this.fx=this.fx.filter(e=>e.ttl>0);
+  }
+  result(){
+    const drones=this.drones.filter(d=>d.available).length;
+    if(this.lvl){
+      const stars=this.won?1+(drones>=4?1:0)+(drones===5&&this.lostHeroes===0?1:0):0;
+      return {date:this.date,level:this.lvl.id,won:this.won,score:this.score,kills:this.kills,drones,defenderKills:this.defenderKills,stars,lost:this.lostHeroes,time:Math.round(this.finishTime??this.t),reason:this.reason};
+    }
+    // Drill: 100 per defender KO, 100 per drone saved, +500 for holding the full 60 seconds
+    const score=this.mode==='drill'?100*this.defenderKills+200*this.goldKills+100*drones+(this.won?500:0):this.score;
+    return {date:this.date,won:this.won,score,kills:this.kills,drones,defenderKills:this.defenderKills,
+      deployments:this.deployments,time:Math.min(this.duration,Math.max(0,Math.floor(this.finishTime??this.t)))};
+  }
+}
+export {stoneColor, STONES};

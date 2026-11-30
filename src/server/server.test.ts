@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import type {AddressInfo, Server} from 'node:net'
+import {after, before, test} from 'node:test'
+import {type Context, reddit, redis, runWithContext} from '@devvit/web/server'
+import {utcDay} from '../shared/rules.ts'
+import {onReq} from './server.ts'
+
+// --- in-memory stand-ins for Redis and the Reddit API
+const kv = new Map<string, string>()
+const hashes = new Map<string, Map<string, string>>()
+const zsets = new Map<string, Map<string, number>>()
+const posts: string[] = []
+const comments: string[] = []
+const r = redis as unknown as Record<string, unknown>
+r.get = async (k: string) => kv.get(k)
+r.set = async (k: string, v: string) => {
+  kv.set(k, v)
+  return 'OK'
+}
+r.expire = async () => undefined
+r.incrBy = async (k: string, n: number) => {
+  const v = Number(kv.get(k) ?? 0) + n
+  kv.set(k, String(v))
+  return v
+}
+const h = (k: string) =>
+  hashes.get(k) ?? (hashes.set(k, new Map()).get(k) as Map<string, string>)
+r.hGetAll = async (k: string) => Object.fromEntries(h(k))
+r.hGet = async (k: string, f: string) => h(k).get(f)
+r.hSet = async (k: string, fv: Record<string, string>) => {
+  for (const [f, v] of Object.entries(fv)) h(k).set(f, v)
+  return 1
+}
+r.hIncrBy = async (k: string, f: string, n: number) => {
+  const v = Number(h(k).get(f) ?? 0) + n
+  h(k).set(f, String(v))
+  return v
+}
+const z = (k: string) =>
+  zsets.get(k) ?? (zsets.set(k, new Map()).get(k) as Map<string, number>)
+const sorted = (k: string) =>
+  [...z(k)].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))
+r.zCard = async (k: string) => z(k).size
+r.zScore = async (k: string, m: string) => z(k).get(m)
+r.zRank = async (k: string, m: string) => {
+  const i = sorted(k).findIndex(([n]) => n === m)
+  return i < 0 ? undefined : i
+}
+r.zIncrBy = async (k: string, m: string, n: number) => {
+  const v = (z(k).get(m) ?? 0) + n
+  z(k).set(m, v)
+  return v
+}
+r.zAdd = async (k: string, ...ms: {member: string; score: number}[]) => {
+  for (const m of ms) z(k).set(m.member, m.score)
+  return ms.length
+}
+r.zRange = async (k: string, a: number, b: number, o?: {reverse?: boolean}) => {
+  const list = sorted(k)
+  if (o?.reverse) list.reverse()
+  return list.slice(a, b + 1).map(([member, score]) => ({member, score}))
+}
+const rd = reddit as unknown as Record<string, unknown>
+rd.submitCustomPost = async (o: {title: string}) => {
+  posts.push(o.title)
+  return {id: 't3_new', url: 'https://reddit.com/x'}
+}
+rd.submitComment = async (o: {text: string}) => {
+  comments.push(o.text)
+  return {id: 't1_c'}
+}
+
+let server: Server, url: string
+let who = {userId: 't2_a', username: 'alice'}
+before(async () => {
+  server = createServer((req, rsp) => {
+    void runWithContext(
+      {
+        appName: 'can-you-stop-them',
+        postId: 't3_post',
+        ...who,
+      } as unknown as Context,
+      () => onReq(req, rsp),
+    )
+  })
+  await new Promise<void>(res => server.listen(0, '127.0.0.1', () => res()))
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+after(() => new Promise<void>(res => server.close(() => res())))
+
+const post = (p: string, body?: unknown) =>
+  fetch(url + p, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+test('daily info', async () => {
+  const j = await (await fetch(`${url}/api/daily`)).json()
+  assert.equal(j.postId, 't3_post')
+})
+
+test('poll: vote, change vote, counts', async () => {
+  const d = utcDay()
+  let j = await (await post(`/api/tactics?date=${d}&starter=2`)).json()
+  assert.deepEqual(j.votes, [0, 0, 1, 0])
+  assert.equal(j.pick, 2)
+  j = await (await post(`/api/tactics?date=${d}&starter=0`)).json()
+  assert.deepEqual(j.votes, [1, 0, 0, 0])
+  assert.equal(j.pick, 0)
+  assert.equal(
+    (await post(`/api/tactics?date=2000-01-01&starter=1`)).status,
+    400,
+  )
+})
+
+test('leaderboard keeps best score and ranks players', async () => {
+  const d = utcDay()
+  who = {userId: 't2_a', username: 'alice'}
+  await post('/api/score', {mode: 'drill', date: d, score: 500})
+  await post('/api/score', {mode: 'drill', date: d, score: 300})
+  who = {userId: 't2_b', username: 'bob'}
+  await post('/api/score', {mode: 'drill', date: d, score: 800})
+  who = {userId: 't2_c', username: 'cara'}
+  const j = await (
+    await post('/api/score', {mode: 'drill', date: d, score: 100})
+  ).json()
+  assert.equal(j.players, 3)
+  assert.deepEqual(
+    j.top.map((t: {name: string}) => t.name),
+    ['bob', 'alice', 'cara'],
+  )
+  assert.deepEqual(j.me, {rank: 3, score: 100, beat: 0})
+  who = {userId: 't2_a', username: 'alice'}
+  const a = await (await fetch(`${url}/api/leaderboard?mode=drill`)).json()
+  assert.deepEqual(a.me, {rank: 2, score: 500, beat: 50})
+  assert.equal(
+    (await post('/api/score', {mode: 'drill', date: d, score: 999999})).status,
+    400,
+  )
+})
+
+test('siege meter, streak and champion', async () => {
+  const d = utcDay()
+  who = {userId: 't2_d', username: 'dan'}
+  const j = await (
+    await post('/api/score', {mode: 'drill', date: d, score: 50, kills: 40})
+  ).json()
+  assert.equal(j.community.count, 40)
+  assert.equal(j.community.goal, 600)
+  assert.equal(j.myStreak, 1)
+  const k = await (
+    await post('/api/score', {mode: 'drill', date: d, score: 60, kills: 9999})
+  ).json()
+  assert.equal(k.community.count, 190) // one run adds at most 150
+  const y = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  kv.set(`community:${y}`, '700')
+  zsets.set(`lb:${y}:drill`, new Map([['zoe', 9100]]))
+  const daily = await (await fetch(`${url}/api/daily`)).json()
+  assert.equal(daily.community.shield, true)
+  assert.deepEqual(daily.champion, {name: 'zoe', score: 9100})
+  hashes.set(
+    'streak:erin',
+    new Map([
+      ['last', y],
+      ['count', '4'],
+    ]),
+  )
+  who = {userId: 't2_e', username: 'erin'}
+  const e = await (
+    await post('/api/score', {mode: 'drill', date: d, score: 70, kills: 1})
+  ).json()
+  assert.equal(e.myStreak, 5)
+  assert.equal(e.top.find((t: {name: string}) => t.name === 'erin').streak, 5)
+})
+
+test('season board adds up daily bests', async () => {
+  who = {userId: 't2_f', username: 'fay'}
+  const d = utcDay()
+  await post('/api/score', {mode: 'drill', date: d, score: 1000})
+  await post('/api/score', {mode: 'drill', date: d, score: 1500})
+  await post('/api/score', {mode: 'drill', date: d, score: 1200})
+  const j = await (
+    await fetch(`${url}/api/leaderboard?mode=drill&scope=season`)
+  ).json()
+  assert.equal(j.scope, 'season')
+  assert.equal(j.me.score, 1500)
+})
+
+test('weekend titles show a double twist and match the game', async () => {
+  const {postTitle} = await import('../shared/rules.ts')
+  const enginePath: string = '../../public/engine.mjs'
+  const game = await import(enginePath)
+  for (const date of ['2026-12-05', '2026-12-07']) {
+    const names = game.twistsFor(date).map((i: number) => game.TWISTS[i].name)
+    assert.ok(postTitle(date).endsWith(names.join(' + ')))
+    assert.equal(names.length, date === '2026-12-05' ? 2 : 1)
+  }
+})
+
+test('comment once per day', async () => {
+  const text = 'Can You Stop Them? · Daily Drill · test'
+  assert.equal((await post('/api/comment', {text})).status, 200)
+  assert.equal((await post('/api/comment', {text})).status, 429)
+  assert.equal(comments.length, 1)
+})
+
+test('daily post is created once per day', async () => {
+  await post('/internal/scheduler/daily-post', {})
+  await post('/internal/scheduler/daily-post', {})
+  assert.equal(posts.length, 1)
+  assert.match(
+    posts[0] ?? '',
+    /^Can You Stop Them\? · Daily Siege #\d+ · (Main Gate|Night Raid|Monsoon Storm|Heatwave) · (Twist|Double twist): /,
+  )
+})

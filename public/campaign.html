@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-platform="reddit" data-launch-mode="campaign">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can You Stop Them? · Daily Siege</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<main>
+<header class="toolbar"><span class="brand">CAN YOU STOP THEM? <span>DAILY SIEGE</span></span><button id="help" type="button">How to play</button><button id="audio" type="button" aria-pressed="false">Sound off</button><button id="expand" type="button" hidden>Expand</button></header>
+<div class="frame">
+<canvas id="field" tabindex="0" width="1600" height="900" aria-label="MIST Defense five-lane battlefield"></canvas>
+<div class="prof prof-game" id="prof-game" hidden><div class="prof-avatar"></div><div class="prof-bubble"><b class="prof-name">Professor Fizzbolt <span id="prof-step" class="prof-step"></span></b><p class="prof-text"></p><div class="prof-actions"><button id="prof-skip" type="button">Skip</button><button id="prof-ok" class="prime" type="button">OK ▶</button></div></div></div>
+<button class="music-hint" id="music-hint" type="button">🔊 Tap anywhere for music</button>
+<section class="overlay" id="menu">
+<div class="ticker" aria-hidden="true"><span class="ticker-tag">● LIVE</span><div class="ticker-track"><p id="ticker-text"></p></div></div>
+<div class="menu-orbs" aria-hidden="true"><i style="--x:6%;--d:0s;--t:9s;--z:1" class="p"></i><i style="--x:14%;--d:3.1s;--t:11s;--z:0.7" class="c"></i><i style="--x:23%;--d:6.3s;--t:8s;--z:0.9" class="p"></i><i style="--x:31%;--d:1.7s;--t:12s;--z:0.6" class="p"></i><i style="--x:42%;--d:4.6s;--t:10s;--z:0.8" class="c"></i><i style="--x:57%;--d:2.4s;--t:9.5s;--z:0.7" class="p"></i><i style="--x:66%;--d:7.2s;--t:11s;--z:1" class="p"></i><i style="--x:74%;--d:0.8s;--t:8.5s;--z:0.6" class="c"></i><i style="--x:83%;--d:5.3s;--t:10s;--z:0.9" class="p"></i><i style="--x:93%;--d:3.8s;--t:12s;--z:0.7" class="c"></i></div>
+<div class="box menu-box">
+<div class="chips"><span class="chip" id="date-menu"></span><span class="chip" id="countdown-chip"></span></div>
+<p class="kicker"><span class="kicker-dot"></span>Campus under attack</p>
+<h1 class="title">Can You Stop <span class="title-them">Them?</span></h1>
+<p class="tagline">They come every day. You have 60 seconds.</p>
+
+<div class="conditions">
+<div class="cond" id="arena-card"><span class="cond-icon" id="arena-icon"></span><div><p class="cond-label">Today’s arena</p><p class="cond-name" id="arena-name"></p><p class="cond-text" id="arena-text"></p></div></div>
+<div class="cond twist-card" id="twist-card"><span class="cond-icon" id="twist-icon"></span><div><p class="cond-label" id="twist-label">Today’s twist</p><p class="cond-name" id="twist-name"></p><p class="cond-text" id="twist-text"></p></div></div>
+</div>
+<button id="drill" class="prime cta" type="button"><span class="cta-play">▶</span> Play the 60-second Drill</button>
+<p id="drill-objective" class="objective-line"></p>
+<div class="actions mode-actions">
+<button id="daily" type="button" aria-describedby="daily-mode-info"><b class="mode-ico">🛡️</b>Full Daily Defense <span id="daily-mode-info">Same waves for everyone today</span></button>
+<button id="practice" type="button" aria-describedby="practice-info"><b class="mode-ico">🗺️</b>Campaign · Campus Siege <span id="practice-info">15 levels · 5 zones</span></button>
+</div>
+
+</div>
+<div class="cover-clouds" aria-hidden="true"></div><div class="cover-campus" aria-hidden="true"></div><div class="menu-horde" id="menu-horde" aria-hidden="true"></div><div class="menu-fog" aria-hidden="true"></div><div class="menu-flash" aria-hidden="true"></div>
+<div class="menu-prof" id="menu-prof" aria-live="polite"><div class="prof-avatar"></div><p class="menu-prof-bubble" id="menu-prof-bubble"></p></div>
+<div class="menu-stage" id="menu-stage" aria-hidden="true"><div class="stage-side stage-heroes"><p class="stage-label">⚔ Today’s squad</p><div class="stage-row" id="stage-heroes"></div></div><div class="stage-lane" id="stage-lane"><p class="stage-label lane-label" id="lane-label">👆 Tap the robots!</p></div></div></section>
+<section class="overlay" id="notice" hidden><div class="box"><h2 id="notice-title"></h2><p id="notice-text"></p><button class="prime" id="continue" type="button">Continue</button><button id="back" type="button">End run</button></div></section>
+<section class="overlay" id="result" hidden><div class="box">
+<p class="date" id="result-date"></p><h2 id="result-title"></h2><div id="stars" class="stars"></div><div id="numbers" class="numbers"></div>
+<p id="mission-result" class="mission-result" hidden></p>
+<div class="actions"><button id="comment" class="prime" type="button" hidden>Post result as a comment</button><button id="share" type="button">Copy result</button><button id="discuss" type="button" hidden>Open Reddit thread</button><button id="next-level" class="prime" type="button" hidden>Next level ▶</button><button id="replay" type="button">Play again</button><button id="home" type="button">Main menu</button></div>
+<p id="result-next" class="hint"></p><div class="prof prof-result" id="prof-result"><div class="prof-avatar"></div><div class="prof-bubble"><b class="prof-name">Professor Fizzbolt</b><p class="prof-text"></p><span class="prof-next" aria-hidden="true">▶</span></div></div><div id="board" class="board" hidden></div><p id="copy-status" role="status"></p><textarea id="share-text" aria-label="Result to post on Reddit" hidden readonly></textarea></div></section>
+<section class="overlay" id="campaign" hidden aria-label="Campaign"><div class="box campaign-box">
+<button id="campaign-back" class="campaign-back" type="button">◀ Main menu</button>
+<h2 class="campaign-title">Campus Siege</h2>
+<p class="campaign-sub">Five places on campus, each with its own rules and villains. <b id="campaign-stars"></b></p>
+<div id="zones" class="zones"></div>
+<button id="endless" type="button" class="endless">Endless mode · random waves and twists</button>
+</div></section>
+<section class="overlay" id="guide" hidden aria-label="How to play"><div class="box guide-box">
+<button id="guide-back" class="guide-back" type="button">◀ Back to game</button>
+<h2>How to play</h2>
+<ol class="steps">
+<li><b>Tap the falling orbs</b> to collect energy.</li>
+<li><b>Pick a defender card, then tap a tile</b> in a lane. Defenders fire at robots coming down their lane.</li>
+<li><b>When a defender glows, tap it</b> to use its power.</li>
+<li><b>Fill the Rally bar</b> by defeating robots, then press Rally to heal and charge everyone.</li>
+<li><b>Tap the glowing cores</b> robots sometimes drop for a one-time boost.</li>
+<li>Each lane has <b>one rescue drone</b>. If a robot breaks through that lane again, the campus falls.</li>
+</ol>
+<p class="muted">Every day brings a new <b>arena</b> and <b>twist</b>. Everyone gets the same waves, so compare scores in the comments!</p>
+<h3>Meet the defenders</h3>
+<div id="guide-roster" class="roster"></div>
+<p class="muted">Purple defenders are ready from the start. Cyan defenders unlock in Level 2 of the Full Daily Defense and the Campaign.</p>
+<h3>Know your enemy</h3>
+<ul id="guide-robots" class="robots"></ul>
+<p class="muted">Keyboard: 1–8 pick a card · F fly · A rally · R sell · Esc pause</p>
+<button id="guide-close" class="prime" type="button">Got it!</button>
+</div></section>
+</div>
+<section id="touch" hidden aria-label="Touch controls">
+  <div class="touch-status"><span id="touch-stats"></span><button id="touch-rally" type="button">Rally</button><button id="touch-sell" type="button" aria-pressed="false">Sell</button><button id="touch-pause" type="button">Pause</button></div>
+  <div id="touch-cards" class="touch-cards"></div>
+</section>
+<p id="coach" class="coach" hidden></p>
+<section id="briefing" class="briefing" aria-label="Daily challenge briefing">
+  <div class="card">
+    <h2>Your record today</h2>
+    <div class="tiles">
+      <div class="tile"><span class="tile-label">Drill best</span><b id="tile-drill">—</b><span id="tile-drill-sub" class="tile-sub">not played</span></div>
+      <div class="tile"><span class="tile-label">Defense best</span><b id="tile-defense">—</b><span id="tile-defense-sub" class="tile-sub">not played</span></div>
+      <div class="tile"><span class="tile-label">Streak</span><b id="tile-streak">0</b><span class="tile-sub">days in a row</span></div>
+    </div>
+    <p id="menu-objective" class="objective"></p>
+    <p class="extras"><span class="threat" id="threat"><span class="threat-label">Threat</span><span class="skulls" id="threat-skulls"></span><b id="threat-name"></b></span> <span id="season-chip"></span></p>
+    <p class="teaser" id="teaser"></p>
+    <p><button class="chip name-chip" id="name-chip" type="button"></button></p>
+    <p id="next-day" class="muted"></p>
+    <p id="drill-progress" hidden></p><p id="daily-progress" hidden></p>
+  </div>
+  <div id="poll" class="card">
+    <h2>Who would you deploy first?</h2>
+    <p id="poll-help" class="muted"></p>
+    <div id="poll-options" class="poll-options" role="group" aria-label="First defender"></div>
+    <p id="poll-status" class="muted" role="status"></p>
+  </div>
+  <div id="subreddit-card" class="card" hidden>
+    <h2>This subreddit today</h2>
+    <div id="leaders" hidden></div>
+    <div id="community" class="community" hidden></div>
+  </div>
+</section>
+<details class="controls"><summary>Controls</summary><p>Click falling orbs for energy. Click a defender card, then an empty lane tile. Click a glowing defender to use their power. Aj and Raks can take flight with their wing buttons. Keyboard: 1–8 select, F fly, A rally, R sell, Esc pause. Cyan orbs and cards 5–8 unlock in Level 2.</p>
+<p><strong>Swag · Chaos Hex.</strong> When charged, tap Swag to damage and mark up to seven enemies closest to the gate. For five seconds, each hit from another defender deals one extra damage to a marked enemy. Use it when your team is already firing. Aj and Raks still finish Breaker.</p></details>
+<details class="controls"><summary>Credits</summary><p>Adapted from our team’s Lane Wars Java and Scratch game. Character artwork made with AI assistance. Battle music: “Battle Theme A” by cynicmusic (CC0, OpenGameArt). Title font: Russo One by Jovanny Lemonad (SIL Open Font License). Sound effects synthesised in the browser.</p></details>
+<script type="module" src="./bridge.js"></script>
+<script type="module" src="./game.mjs"></script>
+</main>
+</body></html>
