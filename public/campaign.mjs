@@ -1,4 +1,4 @@
-// "Campus Siege": the campaign. 5 zones × 3 levels, each zone with its own map, rule, exclusive villain and a defender to unlock.
+// "Campus Siege": the campaign. 5 zones × 3 levels, each zone with its own map, rule, exclusive villain and a student to unlock.
 // Enemy types: 0 Skiff, 1 Skiff Drone, 2 Prism, 4 Furnace, 5 Maul, 6 Breaker, 7 Shade, 8 Jet Drone, 9 Diver, 10 Shield Bearer.
 // A spawn entry is [enemy type, first spawn (s), gap at start (s), gap at the end (s)], like the daily cadence.
 

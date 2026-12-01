@@ -67,14 +67,14 @@ const ARENA_LINES = {
   fog: ['Winter Fog! You cannot see far. Watch for red eyes.', 'Thick fog today. Red eyes in the fog are robots!'],
 };
 const TWIST_LINES = [
-  'Twist: Rush Hour. The robots are faster. Place defenders early.',
+  'Twist: Rush Hour. The robots are faster. Place students early.',
   'Twist: Energy Storm. Lots of energy cores pop up. Tap them all!',
   'Twist: Armor. The robots are 30% stronger.',
   'Twist: Supercharged. Powers charge 50% faster. Use them a lot!',
   'Twist: Combo Frenzy. Quick KOs in a row give up to ×8 points.',
   'Twist: Supply Drop. You start with 100 extra energy.',
-  'Twist: Glass Cannon. Your defenders hit twice as hard, but they break easily.',
-  'Twist: Swarm. Many small fast drones are coming.',
+  'Twist: Glass Cannon. Your students hit twice as hard, but they break easily.',
+  'Twist: Swarm. Many small fast mini-bots are coming.',
   'Twist: Golden Robots. Every 5th robot is gold. It gives big points!',
   'Twist: Giant Robots. They have 60% more health.',
   'Twist: Tiny Robots. They are small and fast, but there are many.',

@@ -1,7 +1,7 @@
 // Badges: small goals that give players a reason to come back and try something new. Saved on this device.
 const KEY = 'cyst-badges-v1';
 export const BADGES = [
-  { id: 'first', icon: '🎓', name: 'First Day', text: 'Finish your first Drill.' },
+  { id: 'first', icon: '🎓', name: 'First Day', text: 'Play your first Drill.' },
   { id: 'stage1', icon: '🧹', name: 'Clean Sweep', text: 'Clear Stage 1 of a Drill.' },
   { id: 'twist', icon: '🌀', name: 'Twist Tamer', text: 'Clear the twist stage of a Drill.' },
   { id: 'safe', icon: '🏛️', name: 'MIST Is Safe', text: 'Clear all 3 stages of a Drill.' },

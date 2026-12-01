@@ -586,3 +586,8 @@ h1,h2,p{margin:0 0 .6em}h1{font-size:clamp(1.75rem,6.5vw,5rem);line-height:1.04;
 .new-badges{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
 .badge-new{padding:5px 12px;border-radius:999px;background:rgba(255,214,90,.14);border:1px solid rgba(255,214,90,.6);color:#ffe7a8;font-weight:800;font-size:.86rem;animation:bubblePop .4s cubic-bezier(.3,1.6,.6,1) both}
 #badges{z-index:9}
+
+.rotate-hint{display:none;margin:0 0 6px;text-align:center;font-size:.78rem;color:#ffe6a6;background:rgba(255,214,90,.08);border:1px solid rgba(255,214,90,.3);border-radius:10px;padding:5px 8px}
+@media (max-width:650px) and (orientation:portrait){.rotate-hint{display:block}
+  .frame:has(#result:not([hidden])){min-height:min(700px,180vw)}
+  .frame:has(#notice:not([hidden])){min-height:300px}}

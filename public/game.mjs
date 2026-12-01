@@ -18,11 +18,11 @@ const TIPS=[
   'Zub’s Lightning Storm hits three lanes at once.',
   'Mushi shrugs off robot lasers. Put him in front.',
   'Prisms jump past your first hero. Keep a second one behind.',
-  'Skiffs split into two drones when destroyed. Finish them off!',
+  'Skiffs split into two mini-bots when destroyed. Finish them off!',
   'Golden robots drop 3 energy cores. Hit them first.',
   'Fill the Rally bar and press A to heal and charge everyone.',
   'You have 5 campus drones. Each one stops one robot at the gate.',
-  'Sell a defender (R) to get half its cost back.',
+  'Sell a student (R) to get half its cost back.',
   'Furnaces get faster and angrier at half health.',
   'On weekends two twists stack. Plan for both!',
   'Combos multiply your points. Keep the robots falling.',
@@ -35,13 +35,13 @@ let playerName='';
 try { if(!reddit)playerName=localStorage.getItem('mist-player-name')||''; } catch {}
 function renderName(){
   const chip=by('name-chip');if(!chip)return;
-  chip.textContent=playerName?'👋 '+playerName:'👤 Set your defender name';
+  chip.textContent=playerName?'👋 '+playerName:'👤 Set your name';
   chip.disabled=reddit;
 }
 function editName(){
   if(reddit)return;
   const chip=by('name-chip'),input=document.createElement('input');
-  input.className='chip name-input';input.maxLength=18;input.value=playerName;input.placeholder='Your name';input.setAttribute('aria-label','Defender name');
+  input.className='chip name-input';input.maxLength=18;input.value=playerName;input.placeholder='Your name';input.setAttribute('aria-label','Your name');
   chip.replaceWith(input);input.focus();
   const done=()=>{
     playerName=input.value.replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,18);
@@ -192,7 +192,7 @@ function renderStage(ids){
   renderHorde(ids);
   const key=date+ids.join();if(key===stageKey)return;stageKey=key;
   by('stage-heroes').innerHTML=squadFor(date).map((t,i)=>`<figure class="stage-unit" data-t="${t}" title="${HERO[t].name}" style="--d:${(i*.37).toFixed(2)}s;--c:${HERO[t].color}"><img src="./assets/hero${t}.webp" alt=""></figure>`).join('');
-  menuLane.types=ids.includes(7)?[0,1,1,2,4]:[0,0,2,4,5]; // Swarm days bring the fast drones
+  menuLane.types=ids.includes(7)?[0,1,1,2,4]:[0,0,2,4,5]; // Swarm days bring the fast mini-bots
   menuLane.gold=ids.includes(8);menuLane.scale=ids.includes(9)?1.18:ids.includes(10)?.8:1;
 }
 function displayDate(){
@@ -219,7 +219,7 @@ function displayDate(){
   by('threat-name').textContent=THREATS[level-1];
   const tomorrow=utcDay(new Date(Date.parse(date+'T00:00:00Z')+86_400_000)), arT=ARENAS[arenaIndex(tomorrow)];
   const news=[`🤖 BREAKING: robots spotted marching on the MIST campus gate`,`${ARENA_ICONS[ar.id]} Today’s arena: ${ar.name}. ${ar.text}`,`🎲 Twist of the day: ${tw.name}${tw2?' + '+tw2.name:''}`,
-    `🎓 Prof. Rafi: “Everything is under control. I think.”`,`🛡️ Defenders on duty: ${squadFor(date).map(t=>HERO[t].name).join(', ')}`,`☠ Threat level: ${THREATS[level-1]}`,`🔮 Tomorrow: ${arT.name}, twist still secret`];
+    `🎓 Prof. Rafi: “Everything is under control. I think.”`,`🛡️ Students on duty: ${squadFor(date).map(t=>HERO[t].name).join(', ')}`,`☠ Threat level: ${THREATS[level-1]}`,`🔮 Tomorrow: ${arT.name}, twist still secret`];
   const tick=by('ticker-text'), txt=news.join('   ✦   ');
   if(tick.dataset.txt!==txt){tick.dataset.txt=txt;tick.textContent=txt+'   ✦   '+txt+'   ✦   ';}
   by('teaser').innerHTML=`🔮 <b>Tomorrow:</b> ${ARENA_ICONS[arT.id]} ${arT.name} · twist <b class="mystery">???</b>`+(twistsFor(tomorrow).length>1?' · <b>double twist weekend!</b>':'');
@@ -294,7 +294,7 @@ function show(id){
   by('touch').hidden=Boolean(id);
   by('coach').hidden=Boolean(id || !game || coached);
 }
-// ---------------------------------------------------------------- how to play + defender powers
+// ---------------------------------------------------------------- how to play + student powers
 const POWERS=[
   'Fires pulse shots down his lane. <b>Pulse Beam:</b> blasts every robot in the lane.',
   'Web shots slow robots down. <b>Web Net:</b> freezes every robot in his lane for 4 s.',
@@ -305,8 +305,8 @@ const POWERS=[
   'Can take flight (wing button or F) and shoot from the sky. <b>Core Beam:</b> blasts the whole lane. Can finish Breaker.',
   'Flies longer than Aj. <b>Photon Blast:</b> the strongest beam, double damage to Breaker.',
 ];
-const ROBOTS=[['Skiff','splits into 2 small drones when destroyed'],['Prism','teleports past your first defender and brings illusions'],
-  ['Furnace','gets faster and angrier at half health'],['Maul','hammer smash stuns defenders nearby'],['Breaker','the boss: snaps defenders, summons robots, charges a reactor blast']];
+const ROBOTS=[['Skiff','splits into 2 mini-bots when destroyed'],['Prism','teleports past your first student and brings illusions'],
+  ['Furnace','gets faster and angrier at half health'],['Maul','hammer smash stuns students nearby'],['Breaker','the boss: snaps students, summons robots, charges a reactor blast']];
 let guideSeen=false;
 try { guideSeen = localStorage.getItem('mist-guide-seen') === '1'; } catch {}
 let afterGuide=null;
@@ -497,14 +497,14 @@ function finishLevel(r){
   by('result-title').textContent=r.won?'Level cleared!':'Campus breached';
   by('result-title').className=r.won?'win':'lose';
   by('stars').innerHTML=[0,1,2].map(k=>`<span class="${k<r.stars?'on':''}" style="animation-delay:${.25+k*.22}s">★</span>`).join('');
-  by('numbers').textContent=`${r.drones}/5 drones saved · ${r.defenderKills} robots destroyed · ${r.lost} defender${r.lost===1?'':'s'} lost`;
+  by('numbers').textContent=`${r.drones}/5 drones saved · ${r.defenderKills} robots destroyed · ${r.lost} student${r.lost===1?'':'s'} lost`;
   const mission=by('mission-result');mission.hidden=false;
   const newZone=r.won&&next&&next.zone!==L.zone&&!(before[L.id]>0);
   const nz=next?ZONES[next.zone]:null;
   mission.textContent=!r.won?(r.reason||'They broke through.')
     :!next?'You beat the campaign! The campus is safe.'
-    :newZone?`New zone unlocked: ${nz.name}${next.zone<4?' · new defender: '+nz.unlock:''}!`
-    :r.stars<3?'For 3 stars: save all 5 drones and lose no defenders.':'Perfect defense!';
+    :newZone?`New zone unlocked: ${nz.name}${next.zone<4?' · new student: '+nz.unlock:''}!`
+    :r.stars<3?'For 3 stars: save all 5 drones and lose no students.':'Perfect defense!';
   for(const id of ['share','comment','discuss','board','share-text'])by(id).hidden=true;
   showJoin();
   by('copy-status').textContent='';by('result-next').textContent='';
@@ -527,7 +527,7 @@ function finish(){
   by('result-date').textContent=(playerName?playerName+' · ':'')+(scored?`${modeTitle} · ${r.date}`:modeTitle);
   by('result-title').textContent=outcome;
   by('result-title').className=r.won?'win':'lose';
-  const stats=`${r.score.toLocaleString()} points · ${r.drones}/5 drones saved · ${drill?r.defenderKills+' defender KOs':format(r.time)+' played'}`;
+  const stats=`${r.score.toLocaleString()} points · ${r.drones}/5 drones saved · ${drill?r.defenderKills+' robots stopped':format(r.time)+' played'}`;
   by('numbers').textContent=stats;
   by('copy-status').textContent='';by('share-text').hidden=true;
   const progress=scored?saveDailyResult(r,drill):null;
@@ -570,7 +570,7 @@ function renderBadgeChip(){const n=Object.keys(loadBadges()).length;by('badge-ch
 by('badge-chip').onclick=openBadges;by('badges-close').onclick=()=>{by('badges').hidden=true;};
 function boardRows(data){
   const season=data.scope==='season';
-  const me=data.me?`<p class="board-me">You’re <b>#${data.me.rank}</b> of ${data.players.toLocaleString()} ${season?'this season':'today'} · better than ${data.me.beat}% of defenders</p>`:'';
+  const me=data.me?`<p class="board-me">You’re <b>#${data.me.rank}</b> of ${data.players.toLocaleString()} ${season?'this season':'today'} · better than ${data.me.beat}% of players</p>`:'';
   const rows=data.top.slice(0,5).map((t,i)=>`<li${'u/'+t.name===playerName?' class="me-row"':''}><span>${i+1}. ${t.avatar&&/^https:\/\//.test(t.avatar)?`<img class="snoo" src="${esc(t.avatar)}" alt="" loading="lazy">`:''}u/${esc(t.name)}${t.streak>=2?` <i class="streak">🔥${t.streak}</i>`:''}</span><b>${Number(t.score).toLocaleString()}</b></li>`).join('');
   return `${me}<ol>${rows||'<li class="muted">No scores yet</li>'}</ol>`;
 }
@@ -580,7 +580,7 @@ function showBoard(data,kills=0){
   const c=data.community;
   const meter=c?`<p class="board-meter">You added <b>${kills}</b> robots to the siege meter · ${c.count.toLocaleString()} / ${c.goal.toLocaleString()}${c.count>=c.goal?' · Shield unlocked for tomorrow!':''}</p>`:'';
   const streak=data.myStreak>=2?`<p class="board-me">🔥 ${data.myStreak}-day streak. Come back tomorrow to keep it!</p>`:'';
-  const tabs=data.mode==='drill'?`<div class="board-tabs" role="tablist"><button type="button" role="tab" data-scope="day" aria-selected="true">Today</button><button type="button" role="tab" data-scope="season" aria-selected="false">${esc(data.season||'')} season</button></div>`:'<p class="board-title">Today’s top defenders</p>';
+  const tabs=data.mode==='drill'?`<div class="board-tabs" role="tablist"><button type="button" role="tab" data-scope="day" aria-selected="true">Today</button><button type="button" role="tab" data-scope="season" aria-selected="false">${esc(data.season||'')} season</button></div>`:'<p class="board-title">Today’s top students</p>';
   el.innerHTML=`${streak}${meter}${tabs}<div id="board-rows">${boardRows(data)}</div>`;
   const boards={day:data};
   el.querySelectorAll('.board-tabs button').forEach(button=>button.onclick=async()=>{
@@ -1076,7 +1076,7 @@ function hud(){
   }
   box(1140,57,210,24,game.rally>=1?'#ad7542':'#26384b');
   text('RALLY '+Math.floor(game.rally*100)+'%  ·  A',1245,69,15,'#ffdf9b','center');
-  text(game.mode==='drill'?'DEFENDER KOs '+game.defenderKills:'SCORE '+game.score,1140,96,16);
+  text(game.mode==='drill'?'ROBOT KOs '+game.defenderKills:'SCORE '+game.score,1140,96,16);
   text('🛸',1262,96,15,'#8edaff','center');game.drones.forEach((d,i)=>text(d.available?'●':'○',1280+i*16,96,14,'#8edaff','center'));
   box(1420,15,96,83,'#17233a');
   if(game.lvl&&(game.duration===Infinity||game.t>=game.duration)){text(game.duration===Infinity?'BOSS':'CLEAR',1468,40,16,'#ffd58e','center');text(game.duration===Infinity?'FIGHT':'ROAD',1468,70,22,'#fff','center',850);}

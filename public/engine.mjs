@@ -15,7 +15,7 @@ export const HERO = [
   ['Raks',200,2,16,1.35,3,1100,12,120,'Photon Blast','#59f6ff']
 ].map(([name,cost,level,hp,fire,dmg,speed,cd,height,power,color])=>Object.freeze({name,cost,level,hp,fire,dmg,speed,cd,height,power,color}));
 const TYPES = [
-  ['Skiff',5,40,1,124,10],['Skiff Drone',2,62,.6,78,5],['Prism',8,44,1.3,124,20],
+  ['Skiff',5,40,1,124,10],['Mini-bot',2,62,.6,78,5],['Prism',8,44,1.3,124,20],
   ['Prism Illusion',1,44,.5,124,2],['Furnace',15,32,2,128,30],['Maul',26,34,2.4,134,50],
   ['Breaker',200,17,6,196,500],
   // campaign-only villains
@@ -34,10 +34,10 @@ const DRILL_STAGES = [
   [[0,.3],[2,.5],[0,.5],[4,.6],[2,.5],[5,.7],[0,.4],[4,.6],[2,.5],[0,.4],[5,.8],[4,.6],[0,.5],[2,.5]],
 ];
 export const DRILL_TWISTS = [
-  {id:'shade',name:'Stealth Shades',text:'Invisible robots join the attack. Only a defender close by can see them.'},
+  {id:'shade',name:'Stealth Shades',text:'Invisible robots join the attack. Only a student close by can see them.'},
   {id:'jet',name:'Jet Strike',text:'Flying drones cross the lanes. Ground hits only do half damage to them.'},
   {id:'shield',name:'Shield Wall',text:'Shield Bearers block shots from the front until the shield breaks.'},
-  {id:'swarm',name:'Drone Swarm',text:'A cloud of fast little drones pours down every lane.'},
+  {id:'swarm',name:'Mini-bot Swarm',text:'A crowd of fast little mini-bots pours down every lane.'},
   {id:'gold',name:'Gold Rush',text:'Every robot in this stage is gold: tougher, but worth double points.'},
 ];
 export const drillTwistFor = date => DRILL_TWISTS[Math.floor(rng(seedFrom(date + '-drill-twist'))() * DRILL_TWISTS.length)];
@@ -60,20 +60,20 @@ export const TWISTS = [
   {name:'Rush Hour', text:'Robots march 20% faster'},
   {name:'Energy Storm', text:'Energy cores pop up almost twice as often'},
   {name:'Armored Robots', text:'Robots have 30% more armor'},
-  {name:'Supercharged', text:'Defender powers charge 50% faster'},
+  {name:'Supercharged', text:'Student powers charge 50% faster'},
   {name:'Combo Frenzy', text:'Combos multiply your score up to x8'},
   {name:'Supply Drop', text:'Start with 100 extra purple energy'},
-  {name:'Glass Cannon', text:'Defenders hit twice as hard but have half the health'},
-  {name:'Swarm', text:'Fast Skiff Drones pour in from every lane'},
+  {name:'Glass Cannon', text:'Students hit twice as hard but have half the health'},
+  {name:'Swarm', text:'Fast mini-bots pour in from every lane'},
   {name:'Golden Robots', text:'Every 5th robot is gold: 3 energy cores and triple points'},
   {name:'Giant Robots', text:'Huge robots with 60% more health'},
   {name:'Mini Swarm', text:'Tiny, fast robots with half the health, and lots more of them'},
   {name:'Lucky Cores', text:'Some energy cores glow gold and give triple energy'},
-  {name:'Overclock', text:'Defenders fire much faster, but every card costs 25 more'},
+  {name:'Overclock', text:'Students fire much faster, but every card costs 25 more'},
   {name:'Meteor Shower', text:'Meteors crash into the robots every few seconds'},
 ];
 // Weekends (Saturday and Sunday, UTC) stack a second twist on top of the first.
-// The Drill's daily squad: the same 5 of the 8 defenders for everyone. It always has Zub or Mushi, a cheap defender and two damage dealers.
+// The Drill's daily squad: the same 5 of the 8 students for everyone. It always has Zub or Mushi, a cheap student and two damage dealers.
 export function squadFor(date) {
   const r = rng(seedFrom(date + '-squad'));
   for (let tries = 0; tries < 50; tries++) {
@@ -121,7 +121,7 @@ export class Defense {
   cost(type) { return Math.round(HERO[type].cost * (this.single && HERO[type].level === 2 ? .75 : 1) / 5) * 5 + (this.tw(12) ? 25 : 0); }
   pool(type) { return this.single ? 0 : HERO[type].level - 1; }
   canBuild(lane, col) { const k = lane * 9 + col; return !this.blocked.has(k) && (!this.water.has(lane) || this.rafts.has(k)); }
-  /** Shades stay hidden until a defender is close, Divers while underwater; a hex reveals both. */
+  /** Shades stay hidden until a student is close, Divers while underwater; a hex reveals both. */
   visible(v) {
     if (v.hexUntil > this.t) return true;
     if (v.type === DIVER && v.under) return false;
@@ -274,7 +274,7 @@ export class Defense {
       if(heroType!==null&&v.type!==3){this.defenderKills++;if(v.gold)this.goldKills++;
         if(!this.lvl?.special&&this.orbRandom()<(v.type>=4?.5:.22)&&v.x<W-40)this.orb(0,v.x,null,foot(v.lane)-30); // salvage: robots drop energy cores
         if(this.special==='outage'){this.energy[0]+=25;this.ev('lucky',{x:v.x,y:foot(v.lane)-60,type:0});}}
-      this.destroy(v);
+      this._byHero=heroType!==null;this.destroy(v);this._byHero=false;
     }
   }
   destroy(v) {
@@ -287,7 +287,7 @@ export class Defense {
     const chance=({0:.04,2:.08,4:.16,5:.4})[v.type]??0;
     if(this.random()<chance)this.stones.push({kind:Math.floor(this.random()*6),x:v.x,y:foot(v.lane)-70,life:10});
     this.combo=this.comboT>0?this.combo+1:1;
-    this.comboT=1.1;this.bestCombo=Math.max(this.bestCombo||0,this.combo);if(v.mega)this.megaKills=(this.megaKills||0)+1;
+    this.comboT=1.1;if(this._byHero){this.bestCombo=Math.max(this.bestCombo||0,this.combo);if(v.mega)this.megaKills=(this.megaKills||0)+1;}
     const gained=spec.score*Math.min(this.tw(4)?8:5,this.combo);
     this.score+=gained*(v.gold?3:1);
     this.ev('kill',{x:v.x,y:foot(v.lane),type:v.type,combo:this.combo,gained:gained*(v.gold?3:1)});
@@ -363,7 +363,7 @@ export class Defense {
     if(this.rally<1||this.status!=='play')return false;
     this.rally=0;
     for(const h of this.heroes){h.charge=1;h.hp=h.maxHp;}
-    this.notice('Defender Rally · Healed and charged');return true;
+    this.notice('Student Rally · Healed and charged');return true;
   }
   useStone(s) {
     s.life=0;this.notice(STONES[s.kind]+' Core');this.ev('stone',{x:s.x,y:s.y});
@@ -400,7 +400,7 @@ export class Defense {
       const v=this.enemies.filter(v=>alive(v)&&v.x<W-30&&v.type!==BREAKER).sort((a,b)=>a.x-b.x)[0];
       if(v){this.ev('lightning',{x:v.x,y:foot(v.lane)-ENEMY[v.type].height*.5});this.damage(v,8);}
     }
-    if(this.conveyor.size&&this.t>=this.beltT){ // conveyor belts slide defenders one tile toward the robots
+    if(this.conveyor.size&&this.t>=this.beltT){ // conveyor belts slide students one tile toward the robots
       this.beltT=this.t+9;this.ev('belt');
       for(const h of [...this.heroes].filter(h=>this.conveyor.has(h.lane)).sort((a,b)=>b.col-a.col)){
         if(h.col>=COLS){this.energy[0]+=Math.floor(HERO[h.type].cost/2);this._selling=true;this.removeHero(h);this._selling=false;this.notice('A hero fell off the moving floor · half refund');continue;}
@@ -461,8 +461,8 @@ export class Defense {
     const deadline=this.stage===1?DRILL.stage2At:this.stage===2?DRILL.stage3At:Infinity;
     if(clear){
       this.stageClears++;
-      if(this.stage===3){this.won=true;this.finishTime=this.t;this.endAt=this.t+1.8;this.notice('Campus saved!');this.ev('cleared');return;}
-      this.ev('stageClear',{n:this.stage});this.notice(`Stage ${this.stage} clear!`);
+      if(this.stage===3){this.won=true;this.finishTime=this.t;this.endAt=this.t+1.8;this.ev('cleared');return;}
+      this.ev('stageClear',{n:this.stage});
       for(let i=0;i<4;i++)this.orb(0,GRID+60+this.orbRandom()*(COL*COLS-120)); // a reward burst from the grid
       this.nextStageAt=this.t+DRILL.breather;return;
     }
@@ -591,7 +591,7 @@ export class Defense {
       v.ability=0;
       let pool=this.heroes.filter(h=>h.x<v.x&&!airborne(h));
       if(!pool.length)pool=this.heroes.filter(h=>!airborne(h));
-      if(pool.length){this.removeHero(pool[Math.floor(this.random()*pool.length)]);this.notice('Breaker snapped a defender');}
+      if(pool.length){this.removeHero(pool[Math.floor(this.random()*pool.length)]);this.notice('Breaker snapped a student');}
     }
     if(v.summon>=(this.lvl?18:14)){
       v.summon=0;
@@ -609,7 +609,7 @@ export class Defense {
       if(v.type===4&&v.hp<spec.hp/2)v.rage=true;
       if(v.type===BREAKER)this.bossPowers(v,dt);
       if(v.type===DIVER){v.dive-=dt;if(v.dive<=0){v.under=!v.under;v.dive=v.under?2:3.2+this.waveRandom()*2;if(v.under&&v.hexUntil<=this.t)this.ev('dive',{x:v.x,y:foot(v.lane)});}if(v.hexUntil>this.t)v.under=false;}
-      if(v.type===JET){ // flies over defenders, dropping a small bomb on the ones below
+      if(v.type===JET){ // flies over students, dropping a small bomb on the ones below
         v.ability+=dt;const below=this.heroes.find(h=>h.lane===v.lane&&!airborne(h)&&Math.abs(h.x-v.x)<40);
         if(below&&v.ability>=1.6){v.ability=0;below.hp-=2;this.ev('bomb',{x:below.x,y:below.y-40});if(below.hp<=0)this.removeHero(below);}
       }
@@ -691,7 +691,7 @@ export class Defense {
       const stars=this.won?1+(drones>=4?1:0)+(drones===5&&this.lostHeroes===0?1:0):0;
       return {date:this.date,level:this.lvl.id,won:this.won,score:this.score,kills:this.kills,drones,defenderKills:this.defenderKills,stars,lost:this.lostHeroes,time:Math.round(this.finishTime??this.t),reason:this.reason};
     }
-    // Drill: 100 per defender KO, 100 per drone saved, +500 for holding the full 60 seconds
+    // Drill: 100 per student KO, 100 per drone saved, +500 for holding the full 60 seconds
     const left=this.won&&this.stageClears>=3?Math.max(0,Math.floor(this.duration-this.finishTime)):0;
     const score=this.mode==='drill'?100*this.defenderKills+200*this.goldKills+100*drones+(this.won?500:0)+150*Math.min(2,this.stageClears)+(this.stageClears>=3?300+20*left:0):this.score;
     return {date:this.date,won:this.won,score,kills:this.kills,drones,defenderKills:this.defenderKills,

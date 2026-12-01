@@ -11,9 +11,9 @@ const objectives = [
 ];
 
 const drillObjectives = [
-  { title: 'Save four drones and get a defender KO', test: run => run.drones >= 4 && run.defenderKills >= 1 },
-  { title: 'Defeat three enemies with defenders', test: run => run.defenderKills >= 3 },
-  { title: 'Deploy three defenders and get a defender KO', test: run => run.deployments >= 3 && run.defenderKills >= 1 },
+  { title: 'Save four drones and get a student KO', test: run => run.drones >= 4 && run.defenderKills >= 1 },
+  { title: 'Defeat three enemies with students', test: run => run.defenderKills >= 3 },
+  { title: 'Deploy three students and get a student KO', test: run => run.deployments >= 3 && run.defenderKills >= 1 },
 ];
 
 const dayNumber = date => Math.floor(Date.parse(date + 'T00:00:00Z') / DAY_MS);
