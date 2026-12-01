@@ -44,6 +44,7 @@ async function route(
           now: Date.now(),
           postId: context.postId ?? null,
           username: context.username ?? null,
+          subreddit: context.subredditName ?? null,
           community: await communityInfo(),
           champion: await champion(previousDay(utcDay())),
           seasonLeader: await champion(utcDay(), 'season'),
@@ -64,6 +65,8 @@ async function route(
       return submitScore(await readJson(req))
     case 'POST /api/comment':
       return postComment(await readJson(req))
+    case 'POST /api/subscribe':
+      return subscribe()
     case 'POST /internal/on/app/install':
     case 'POST /internal/scheduler/daily-post':
       await ensureDailyPost()
@@ -229,6 +232,7 @@ async function leaderboard(mode: Mode, scope: Scope = 'day'): Promise<Json> {
         name: t.member,
         score: t.score,
         streak: await streakOf(t.member, date),
+        avatar: await avatarOf(t.member),
       })),
     ),
     me,
@@ -297,6 +301,29 @@ async function postComment(
   await redis.set(`commented:${day}:${context.userId}`, '1')
   await redis.expire(`commented:${day}:${context.userId}`, 2 * DAY_S)
   return {body: {ok: true, id: comment.id}}
+}
+
+// ---------------------------------------------------------------- join the subreddit from the result card
+async function subscribe(): Promise<{status?: number; body: Json}> {
+  if (!context.userId) return {status: 401, body: {error: 'log in to join'}}
+  await reddit.subscribeToCurrentSubreddit()
+  return {body: {ok: true}}
+}
+
+/** Leaderboard rows show each player's snoovatar. Cached for a day so the board stays fast. */
+async function avatarOf(name: string): Promise<string | null> {
+  const key = `avatar:${name}`
+  const cached = await redis.get(key)
+  if (cached !== undefined) return cached || null
+  let url = ''
+  try {
+    url = (await reddit.getSnoovatarUrl(name)) ?? ''
+  } catch {
+    url = ''
+  }
+  await redis.set(key, url)
+  await redis.expire(key, DAY_S)
+  return url || null
 }
 
 // ---------------------------------------------------------------- helpers

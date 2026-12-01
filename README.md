@@ -1,27 +1,28 @@
 # Can You Stop Them? · Daily Siege
 
-A 60-second lane-defense game made for Reddit. Robots are storming the campus gate across 5 lanes. Grab energy, deploy defenders and hold the line.
+A daily defense game set on the real **MIST campus** (Military Institute of Science and Technology, Dhaka). Robots are attacking different parts of campus, and a team of **MIST students** (heroes based on our friends, under nicknames) has 60 seconds to stop them.
 
-Everyone in the subreddit gets **the same waves every day**, plus a **daily twist** that changes how the siege plays. You can then compare scores on the daily leaderboard.
+Everyone in the subreddit gets **the same attack every day**: the same part of campus, the same twist, the same squad of students. Then you compare scores on the daily leaderboard.
 
 ## How to play
-The in-game **How to play** button (shown automatically before your first run) explains the controls and every defender's power.
+Prof. Rafi explains it in a short chat (one line at a time, OK, then GO):
 
-- **Collect energy.** Tap the falling orbs.
-- **Deploy defenders.** Pick a card, then tap a lane.
-- **Rally.** Fill the bar, then hit Rally to power up your defenders.
-- **Win** by surviving the waves without letting the robots through. Each lane has one rescue drone that saves you once.
+- **Energy:** tap the purple **energy cores**. They pop up out of the campus floor, and broken robots drop them too.
+- **Place students:** tap a student card, then tap a square. Each student fights the robots in their lane.
+- **Powers:** when a student glows, tap them.
+- **The campus drone bay:** if a robot reaches the gate, one of the campus's **5 drones** flies out and stops it. When all 5 are used, the next robot gets in.
+- **Star student:** each day one student is the star (★ on the card) and hits 30% harder.
 
 ## Modes
 | Mode | What it is |
 |---|---|
-| Daily Drill | 60 seconds, 3 stages. Stop every robot in a stage and the next one starts at once: Stage 1 *Scouts*, Stage 2 brings today's **twist** (Stealth Shades, Jet Strike, Shield Wall, Drone Swarm or Gold Rush), Stage 3 is the **Final Wave** led by a Mega Maul. Stall and the next stage comes anyway. Clear all three to save the campus early for a time bonus. Same squad of 5 defenders for everyone today. |
+| Daily Drill | 60 seconds, 3 stages. Stop every robot in a stage and the next one starts at once: Stage 1 *Scouts*, Stage 2 brings today's **twist** (Stealth Shades, Jet Strike, Shield Wall, Drone Swarm or Gold Rush), Stage 3 is the **Last Assault** led by a Mega Maul. Stall and the next stage comes anyway. Clear all three to save the campus early for a time bonus. Same squad of 5 defenders for everyone today. |
 | Full Daily Defense | The full siege with today's waves and twist. |
-| Campaign: Campus Siege | 15 levels across 5 zones, each with its own rule, exclusive villain and a defender to unlock. Stars are saved on the device. |
+| Campaign: Campus Siege | 15 levels across 5 places on campus, each with its own rule, exclusive villain and a student to unlock. Halfway through every level a **campus event** hits (Power Surge, Robot Overdrive, Campus Cheer, EMP Blast or Robot Backup). Stars are saved on the device. |
 | Endless | Fresh random waves every run (inside the campaign screen). |
 
 ## Campaign zones
-The zones are real places at MIST. Professor Fizzbolt helps you all campaign… until level 5-3, where he reveals he sent the robots himself.
+The zones are real places at MIST. Each lane has a campus signpost (Tower A, Plaza Steps, Skybridge, Jetty…). Prof. Rafi helps you all campaign… until level 5-3, where he reveals he sent the robots himself.
 
 | Zone | Rule | Exclusive villain | Unlocks |
 |---|---|---|---|
@@ -34,17 +35,20 @@ The zones are real places at MIST. Professor Fizzbolt helps you all campaign… 
 ## A new arena and twist every day
 Arena and twist rotate separately, so the same combination only returns every 70 days. **On weekends two twists stack.**
 
-**Arenas:** Main Gate (classic) · Night Raid (glowing orbs give 35 energy) · Monsoon Storm (lightning strikes the lead robot every 8 s, orbs wash away fast) · Heatwave (robots overheat and lose health, cards recharge slower) · Winter Fog (fog hides the far half of the road; watch for red eyes)
+**Arenas:** Main Gate (classic) · Night Raid (energy cores give 35 energy) · Monsoon Storm (lightning strikes the lead robot every 8 s, cores wash away fast) · Heatwave (robots overheat and lose health, cards recharge slower) · Winter Fog (fog hides the far half of the road; watch for red eyes)
 
 **Seasons:** the real-world season (Winter, Spring, Monsoon, Autumn) changes the Main Gate's light and weather (falling leaves, blossom, mist or drizzle) and starts a new season leaderboard.
 
-**Twists (14):** Rush Hour · Energy Storm · Armored Robots · Supercharged · Combo Frenzy · Supply Drop · Glass Cannon · Swarm · Golden Robots · Giant Robots · Mini Swarm · Lucky Orbs · Overclock · Meteor Shower
+**Twists (14):** Rush Hour · Energy Storm · Armored Robots · Supercharged · Combo Frenzy · Supply Drop · Glass Cannon · Swarm · Golden Robots · Giant Robots · Mini Swarm · Lucky Cores · Overclock · Meteor Shower
 
-## Professor Fizzbolt
-The professor who built the robots for the science fair (they escaped) is your guide. Before each round he briefs the arena and twist in a dialogue that waits for the player (OK for the next line, GO to start, or Skip), then reacts during battles (big waves, the boss, lightning, meteors, close calls) and comments on your result, with typed speech bubbles and a chirpy electronic voice. He is an original character drawn in SVG.
+## Prof. Rafi
+The MIST professor who built the robots for the science fair (and says they escaped). He talks in short, simple English lines that wait for the player (OK for the next line, GO to start, or Skip), reacts during battles and comments on your result. He is an original character drawn in SVG.
 
-## The menu
-A self-playing battle runs behind the menu in today's arena. Today's twist is revealed with a slot-machine spin, a threat meter rates the day from Chill to Brutal, tomorrow's arena is teased, and tips rotate underneath. Every arena has its own ambient soundscape, and every defender has their own attack and power sounds.
+## Badges
+12 badges give players new goals every day: First Day, Clean Sweep, Twist Tamer, MIST Is Safe, Mega Crusher, Drones Grounded, Chain Reaction, Gold Hunter, Three in a Row, Plaza Guard, Campus Legend and Star Student. Open them from the 🏅 chip on the cover.
+
+## The cover
+The real MIST campus at night (Twin Towers, skybridge, flags and brick stairs) with a horde of robots waiting in the dark. Only their red eyes show until lightning lights them up. The cover has today's part of campus and twist, one Play button and the two other modes.
 
 ## Reddit features
 - **Your name:** players are greeted by their Reddit username and their row is highlighted on the leaderboard.
@@ -55,6 +59,8 @@ A self-playing battle runs behind the menu in today's arena. Today's twist is re
 - **Yesterday's champion** is shown on the menu, and players' daily streaks (🔥) appear on the leaderboard.
 - **Poll:** before playing, vote on "Who would you deploy first?" and see how the subreddit voted.
 - **Share:** post your result (stars, score, twist) as a comment on the day's thread, once per day.
+- **Snoovatars** next to the names on the leaderboard.
+- **Join the subreddit** from the result card, so tomorrow's attack shows up in your feed.
 
 ## Developing
 ```bash

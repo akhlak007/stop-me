@@ -1,7 +1,7 @@
 import { DRILL_SECONDS } from './daily.mjs';
 
-export const W = 1600, H = 900, LANES = 5, COLS = 9;
-export const ROAD = 262, ROW = 124, GATE = 150, GRID = 180, COL = 126, SPAWN = 1680;
+export const W = 1600, H = 900, LANES = 5, COLS = 8;
+export const ROAD = 262, ROW = 124, GATE = 150, GRID = 180, COL = 140, SPAWN = 1680;
 export const foot = lane => ROAD + (lane + 1) * ROW - 14;
 export const center = col => GRID + (col + .5) * COL;
 export const HERO = [
@@ -41,24 +41,34 @@ export const DRILL_TWISTS = [
   {id:'gold',name:'Gold Rush',text:'Every robot in this stage is gold: tougher, but worth double points.'},
 ];
 export const drillTwistFor = date => DRILL_TWISTS[Math.floor(rng(seedFrom(date + '-drill-twist'))() * DRILL_TWISTS.length)];
-export const DRILL_STAGE_NAMES = ['Scouts', 'Twist', 'Final wave'];
+// Campus events: halfway through a level (and twice in the Full Daily Defense) something happens on campus.
+export const CAMPUS_EVENTS = [
+  {id:'surge',name:'Power Surge',text:'The campus grid is overloaded. Energy cores pop up very fast for 12 seconds!',good:true},
+  {id:'overdrive',name:'Robot Overdrive',text:'Someone hacked the robots. They move much faster for 10 seconds!',good:false},
+  {id:'cheer',name:'Campus Cheer',text:'Students are cheering from the windows. All heroes heal and their powers charge!',good:true},
+  {id:'emp',name:'EMP Blast',text:'The physics lab fired an EMP. Robots are slowed for 6 seconds!',good:true},
+  {id:'backup',name:'Robot Backup',text:'More robots climbed over the campus wall!',good:false},
+];
+/** Student of the day: one hero from today's squad hits 30% harder. */
+export const starFor = (date, roster) => { const list = roster && roster.length ? roster : [0,1,2,3,4,5,6,7]; return list[Math.floor(rng(seedFrom(date + '-star'))() * list.length)]; };
+export const DRILL_STAGE_NAMES = ['Scouts', 'Twist', 'Last assault'];
 const BREAKER=6, STONES=['Time','Power','Space','Reality','Soul','Mind'];
 const stoneColor=['#62ed88','#bf83ff','#7fbaff','#f97b88','#ffc05d','#fcf083'];
 export const utcDay = (date = new Date()) => date.toISOString().slice(0,10);
 // One twist per day, the same for everyone (the Original Campaign picks a random one).
 export const TWISTS = [
   {name:'Rush Hour', text:'Robots march 20% faster'},
-  {name:'Energy Storm', text:'Energy orbs fall almost twice as often'},
+  {name:'Energy Storm', text:'Energy cores pop up almost twice as often'},
   {name:'Armored Robots', text:'Robots have 30% more armor'},
   {name:'Supercharged', text:'Defender powers charge 50% faster'},
   {name:'Combo Frenzy', text:'Combos multiply your score up to x8'},
   {name:'Supply Drop', text:'Start with 100 extra purple energy'},
   {name:'Glass Cannon', text:'Defenders hit twice as hard but have half the health'},
   {name:'Swarm', text:'Fast Skiff Drones pour in from every lane'},
-  {name:'Golden Robots', text:'Every 5th robot is gold: 3 orbs and triple points'},
+  {name:'Golden Robots', text:'Every 5th robot is gold: 3 energy cores and triple points'},
   {name:'Giant Robots', text:'Huge robots with 60% more health'},
   {name:'Mini Swarm', text:'Tiny, fast robots with half the health, and lots more of them'},
-  {name:'Lucky Orbs', text:'Some orbs glow gold and give triple energy'},
+  {name:'Lucky Cores', text:'Some energy cores glow gold and give triple energy'},
   {name:'Overclock', text:'Defenders fire much faster, but every card costs 25 more'},
   {name:'Meteor Shower', text:'Meteors crash into the robots every few seconds'},
 ];
@@ -81,8 +91,8 @@ export function twistsFor(date) {
 // One arena per day too. Arena and twist cycle separately, so the same pair returns only every 45 days.
 export const ARENAS = [
   {id:'gate', name:'Main Gate', text:'A clear day at the gate. Classic siege rules.'},
-  {id:'night', name:'Night Raid', text:'Dark campus. Glowing orbs give 35 energy instead of 25.'},
-  {id:'storm', name:'Monsoon Storm', text:'Lightning strikes the lead robot every 8 s, but orbs wash away fast.'},
+  {id:'night', name:'Night Raid', text:'The campus is dark. Energy cores give 35 energy instead of 25.'},
+  {id:'storm', name:'Monsoon Storm', text:'Lightning hits the first robot every 8 s, but energy cores wash away fast.'},
   {id:'heat', name:'Heatwave', text:'Robots overheat and slowly lose health, but cards recharge 25% slower.'},
   {id:'fog', name:'Winter Fog', text:'Thick fog hides the far half of the road. Watch for glowing red eyes!'},
 ];
@@ -149,12 +159,17 @@ export class Defense {
     this.energy=[(L?L.energy:mode==='drill'?325:25)+(this.tw(5)?100:0)+this.bonus,0]; this.cool=Array(8).fill(0);
     this.heroes=[]; this.enemies=[]; this.pending=[]; this.orbs=[]; this.shots=[];
     this.enemyShots=[]; this.stones=[]; this.fx=[]; this.queue=[];
-    this.drones=Array.from({length:5},()=>({available:true,x:-1,hit:new Set()}));
+    this.drones=Array.from({length:5},()=>({available:true,x:-1,lane:-1,target:null})); // the MIST drone bay: 5 drones for the whole gate
     this.cadence=(L?L.spawns:mode==='drill'?[]:[[0,9,8.5,3.2],[2,22,10,5],[4,36,12,7],[5,78,12,7]]).slice();
     if(this.tw(7)&&mode!=='drill')this.cadence.push([1,12,6,3.5]);
     // the Drill's stages
     this.stage=0;this.stageQueue=[];this.stageTotal=0;this.stageKilled=0;this.stageStart=0;this.stageClears=0;this.spawnStage=0;this.nextStageAt=0;
     this.drillTwist=mode==='drill'?drillTwistFor(date):null;
+    this.star=starFor(date,this.roster);
+    this.surgeUntil=0;this.overdriveUntil=0;this.empUntil=0;
+    const er=rng(seedFrom(date+'-event-'+mode+(L?L.id:'')));
+    const times=L?(L.id==='5-3'||!Number.isFinite(L.duration)?[]:[Math.round(L.duration*.45)]):mode==='daily'||mode==='classic'?[45,160]:[];
+    this.campusPlan=times.map(at=>({at,event:CAMPUS_EVENTS[Math.floor(er()*CAMPUS_EVENTS.length)],done:false}));
     this.nextSpawn=this.cadence.map(c=>c[1]);
     this.warnTimes=L?L.waves.map(w=>w.at).concat(L.boss?[L.boss]:[]):mode==='drill'?[]:[56,102,120]; this.orbTimes=[.4,71];
     this.levelWaves=L?L.waves.map(w=>({...w,done:false})):[];
@@ -167,9 +182,10 @@ export class Defense {
   effect(x,y,targetX,targetY,color,ttl=.27,width=6) {
     this.fx.push({x,y,targetX,targetY,color,ttl,max:ttl,width});
   }
-  orb(type,x,start=100,landing=null) {
-    const lucky=this.tw(11)&&this.orbRandom()<.2;
-    this.orbs.push({type,x,y:start,land:landing??(ROAD+30+this.orbRandom()*(ROW*5-60)),life:this.arenaId===2?6:9,collect:0,lucky});
+  // Energy cores rise out of the campus power grid under the floor (or drop from destroyed robots).
+  orb(type,x,start=null,landing=null) {
+    const lucky=this.tw(11)&&this.orbRandom()<.2, land=landing??(ROAD+30+this.orbRandom()*(ROW*5-60));
+    this.orbs.push({type,x,y:start??land,land,born:this.t,life:this.arenaId===2?6:9,collect:0,lucky});
   }
   cardBlock(type) {
     const spec=HERO[type];
@@ -190,7 +206,7 @@ export class Defense {
   }
   place(lane,col) {
     const type=this.selected;
-    if(type===null||this.status!=='play'||this.t<0||lane<0||lane>=5||col<0||col>=9||
+    if(type===null||this.status!=='play'||this.t<0||lane<0||lane>=5||col<0||col>=COLS||
       this.heroes.some(h=>h.lane===lane&&h.col===col)) return false;
     if(!this.canBuild(lane,col)){this.notice(this.water.has(lane)?'Build on a raft in the water lanes':'Can’t build on a skylight');return false;}
     const spec=HERO[type];
@@ -244,6 +260,7 @@ export class Defense {
     if(!alive(v))return;
     if(heroType!==null&&heroType!==SWAG&&v.hexUntil>this.t)amount++;
     if(heroType!==null&&this.tw(6))amount*=2;
+    if(heroType!==null&&heroType===this.star)amount*=1.3;
     if(v.type===JET&&opts.ground)amount*=.5;
     if(v.type===SHIELD&&v.shield>0&&opts.front){const soak=Math.min(v.shield,amount);v.shield-=soak;amount-=soak;v.flash=.08;
       this.ev('shieldHit',{x:v.x-40,y:foot(v.lane)-ENEMY[v.type].height*.55,broke:v.shield<=0});if(amount<=0)return;}
@@ -254,7 +271,9 @@ export class Defense {
     v.hp-=amount;v.flash=.12;
     this.ev('hit',{x:v.x,y:foot(v.lane)-ENEMY[v.type].height*.6,amount,boss:v.type===BREAKER});
     if(v.hp<=0){
-      if(heroType!==null&&v.type!==3){this.defenderKills++;if(v.gold)this.goldKills++;if(this.special==='outage'){this.energy[0]+=25;this.ev('lucky',{x:v.x,y:foot(v.lane)-60,type:0});}}
+      if(heroType!==null&&v.type!==3){this.defenderKills++;if(v.gold)this.goldKills++;
+        if(!this.lvl?.special&&this.orbRandom()<(v.type>=4?.5:.22)&&v.x<W-40)this.orb(0,v.x,null,foot(v.lane)-30); // salvage: robots drop energy cores
+        if(this.special==='outage'){this.energy[0]+=25;this.ev('lucky',{x:v.x,y:foot(v.lane)-60,type:0});}}
       this.destroy(v);
     }
   }
@@ -268,7 +287,7 @@ export class Defense {
     const chance=({0:.04,2:.08,4:.16,5:.4})[v.type]??0;
     if(this.random()<chance)this.stones.push({kind:Math.floor(this.random()*6),x:v.x,y:foot(v.lane)-70,life:10});
     this.combo=this.comboT>0?this.combo+1:1;
-    this.comboT=1.1;
+    this.comboT=1.1;this.bestCombo=Math.max(this.bestCombo||0,this.combo);if(v.mega)this.megaKills=(this.megaKills||0)+1;
     const gained=spec.score*Math.min(this.tw(4)?8:5,this.combo);
     this.score+=gained*(v.gold?3:1);
     this.ev('kill',{x:v.x,y:foot(v.lane),type:v.type,combo:this.combo,gained:gained*(v.gold?3:1)});
@@ -384,7 +403,7 @@ export class Defense {
     if(this.conveyor.size&&this.t>=this.beltT){ // conveyor belts slide defenders one tile toward the robots
       this.beltT=this.t+9;this.ev('belt');
       for(const h of [...this.heroes].filter(h=>this.conveyor.has(h.lane)).sort((a,b)=>b.col-a.col)){
-        if(h.col>=8){this.energy[0]+=Math.floor(HERO[h.type].cost/2);this._selling=true;this.removeHero(h);this._selling=false;this.notice('A defender rode off the belt · half refunded');continue;}
+        if(h.col>=COLS){this.energy[0]+=Math.floor(HERO[h.type].cost/2);this._selling=true;this.removeHero(h);this._selling=false;this.notice('A hero fell off the moving floor · half refund');continue;}
         if(this.heroes.some(o=>o.lane===h.lane&&o.col===h.col+1))continue;
         h.col++;h.x=center(h.col);
       }
@@ -403,7 +422,7 @@ export class Defense {
     this.queue=this.queue.filter(w=>w.at>this.t);
     if(this.special!=='laststand'&&this.special!=='outage'&&this.t>=this.orbTimes[0]){
       this.orb(0,GRID+40+this.orbRandom()*(COL*COLS-80));
-      this.orbTimes[0]=this.t+2+this.orbRandom()*.9;
+      this.orbTimes[0]=this.t+(2+this.orbRandom()*.9)*(this.t<this.surgeUntil?.35:1);
     }
     // past the time limit no new robots come; clear the road to win
     if(!spawning&&!L.boss&&!this.queue.length&&!this.pending.length&&!this.enemies.some(alive)){
@@ -444,21 +463,33 @@ export class Defense {
       this.stageClears++;
       if(this.stage===3){this.won=true;this.finishTime=this.t;this.endAt=this.t+1.8;this.notice('Campus saved!');this.ev('cleared');return;}
       this.ev('stageClear',{n:this.stage});this.notice(`Stage ${this.stage} clear!`);
-      for(let i=0;i<4;i++)this.orb(0,GRID+60+this.orbRandom()*(COL*COLS-120),40+i*30); // a reward shower
+      for(let i=0;i<4;i++)this.orb(0,GRID+60+this.orbRandom()*(COL*COLS-120)); // a reward burst from the grid
       this.nextStageAt=this.t+DRILL.breather;return;
     }
     if(this.t>=deadline)this.startStage(this.stage+1);
   }
+  campusEvents() {
+    for(const p of this.campusPlan){
+      if(p.done||this.t<p.at||this.endAt!==null)continue;p.done=true;const e=p.event;
+      if(e.id==='surge'){this.surgeUntil=this.t+12;this.orbTimes=this.orbTimes.map(()=>this.t);}
+      if(e.id==='overdrive')this.overdriveUntil=this.t+10;
+      if(e.id==='emp')this.empUntil=this.t+6;
+      if(e.id==='cheer')for(const h of this.heroes){h.charge=1;h.hp=h.maxHp;}
+      if(e.id==='backup')for(const [i,type] of [0,0,2,4].entries())this.queue.push({type,at:this.t+.5+i*.7});
+      this.ev('campusEvent',{name:e.name,text:e.text,good:e.good});
+    }
+  }
   earlyEvents() {
+    this.campusEvents();
     if(this.lvl){this.levelEvents();return;}
     if(this.level===1&&this.t>=70) {
-      this.level=2;this.orbTimes[1]=this.t+.5;this.ev('level');this.notice('Level 2 · Portal, Swag, Aj and Raks use cyan orbs');
+      this.level=2;this.orbTimes[1]=this.t+.5;this.ev('level');this.notice('Level 2 · new heroes use cyan orbs');
     }
     const drill=this.mode==='drill';
     if(drill)this.drillStages();
     if(!drill&&!this.wave1&&this.t>=56){this.wave1=true;this.hugeWave(8,false);}
     if(!drill&&!this.wave2&&this.t>=102){this.wave2=true;this.hugeWave(13,true);}
-    if(!this.bossHint&&this.t>=114){this.bossHint=true;this.notice('Breaker incoming · Aj or Raks can finish him');}
+    if(!this.bossHint&&this.t>=114){this.bossHint=true;this.notice('Breaker is coming · only Aj or Raks can finish him');}
     if(this.endAt!==null)return;
     if(this.arenaId===2&&this.t>=this.stormT){
       this.stormT=this.t+8;
@@ -496,7 +527,7 @@ export class Defense {
     this.queue=this.queue.filter(w=>w.at>this.t);
     for(let i=0;i<this.level;i++)if(this.t>=this.orbTimes[i]){
       this.orb(i,GRID+40+this.orbRandom()*(COL*COLS-80));
-      this.orbTimes[i]=this.t+((i?2.2:2)+this.orbRandom()*.9)*(this.tw(1)?.55:1)*(this.mode==='drill'?.75:1);
+      this.orbTimes[i]=this.t+((i?2.2:2)+this.orbRandom()*.9)*(this.tw(1)?.55:1)*(this.mode==='drill'?.85:1.1)*(this.t<this.surgeUntil?.35:1);
     }
     if(this.t>=240)this.lose('Time’s up · Breaker took MIST');
   }
@@ -555,7 +586,7 @@ export class Defense {
         if(shield)shield.hp=Math.max(1,shield.hp-12);
         this.notice('Reactor blast');this.ev('blast',{lane:v.lane});
       }
-    }else if(v.blast>=17){v.blast=0;v.warn=1.8;this.ev('warn');this.notice('Reactor charging · Fly or use Mushi’s shield');}
+    }else if(v.blast>=17){v.blast=0;v.warn=1.8;this.ev('warn');this.notice('Big blast coming · fly or hide behind Mushi');}
     if(v.ability>=(this.lvl?20:12)&&this.heroes.length){
       v.ability=0;
       let pool=this.heroes.filter(h=>h.x<v.x&&!airborne(h));
@@ -601,30 +632,28 @@ export class Defense {
             v.shot=0;this.enemyShots.push({lane:v.lane,x:v.x-30,y:foot(v.lane)-spec.height*.6,damage:ranged[1],speed:ranged[2],color:ranged[3]});
           }
         }
-        if(this.endAt===null||this.won)v.x-=spec.speed*rage*(v.slow>0?.5:1)*(this.tw(0)?(this.mode==='drill'?1.1:1.2):1)*(this.mode==='drill'?DRILL.speed:1)*(v.pace??1)*(this.lvl?this.lvl.speed:1)*(this.water.has(v.lane)&&v.type!==DIVER?.8:1)*dt;
+        if(this.endAt===null||this.won)v.x-=spec.speed*rage*(v.slow>0?.5:1)*(this.tw(0)?(this.mode==='drill'?1.1:1.2):1)*(this.mode==='drill'?DRILL.speed:1)*(v.pace??1)*(this.lvl?this.lvl.speed:1)*(this.water.has(v.lane)&&v.type!==DIVER?.8:1)*(this.t<this.overdriveUntil?1.4:1)*(this.t<this.empUntil?.35:1)*dt;
       }
       if(v.x<GATE+24&&this.endAt===null){
-        const d=this.drones[v.lane];
-        if(v.type===BREAKER)this.lose('Breaker breached the MIST gate');
-        else if(d.x>=0)continue;
-        else if(d.available){d.available=false;d.x=GATE-10;this.notice('MIST security drone launched');this.ev('drone',{lane:v.lane});}
-        else this.lose(spec.name+' broke through the MIST gate');
+        if(v.type===BREAKER){this.lose('Breaker broke into MIST');continue;}
+        if(this.drones.some(d=>d.target===v))continue;
+        const d=this.drones.find(d=>d.available);
+        if(d){d.available=false;d.x=GATE-60;d.lane=v.lane;d.target=v;this.notice(`Drone launched · ${this.drones.filter(d=>d.available).length} left`);this.ev('drone',{lane:v.lane});}
+        else this.lose(spec.name+' broke into the MIST campus');
       }
     }
     this.enemies.push(...this.pending);this.pending=[];
     this.enemies=this.enemies.filter(v=>alive(v)||this.t-v.dead<=.7);
   }
   advanceDrones(dt){
-    this.drones.forEach((d,lane)=>{
-      if(d.x<0)return;
-      d.x+=950*dt;
-      for(const v of this.enemies){
-        if(v.lane!==lane||!alive(v)||Math.abs(v.x-d.x)>40||d.hit.has(v))continue;
-        d.hit.add(v);
-        if(v.type===BREAKER)v.x=Math.min(SPAWN,v.x+150);else this.destroy(v);
+    for(const d of this.drones){ // a drone flies out of the bay, zaps the robot at the gate (and anything right next to it), then is spent
+      if(d.x<0||!d.target)continue;
+      d.x+=700*dt;
+      if(d.x>=d.target.x-10){
+        for(const v of this.enemies)if(alive(v)&&v.lane===d.lane&&Math.abs(v.x-d.target.x)<90&&v.type!==BREAKER)this.destroy(v);
+        this.ev('droneHit',{x:d.target.x,lane:d.lane});d.x=-1;d.target=null;
       }
-      if(d.x>W+90)d.x=-1;
-    });
+    }
   }
   tick(dt){
     if(this.status!=='play')return;
@@ -666,7 +695,7 @@ export class Defense {
     const left=this.won&&this.stageClears>=3?Math.max(0,Math.floor(this.duration-this.finishTime)):0;
     const score=this.mode==='drill'?100*this.defenderKills+200*this.goldKills+100*drones+(this.won?500:0)+150*Math.min(2,this.stageClears)+(this.stageClears>=3?300+20*left:0):this.score;
     return {date:this.date,won:this.won,score,kills:this.kills,drones,defenderKills:this.defenderKills,
-      deployments:this.deployments,stages:this.stageClears,cleared:this.stageClears>=3,time:Math.min(this.duration,Math.max(0,Math.floor(this.finishTime??this.t)))};
+      deployments:this.deployments,stages:this.stageClears,cleared:this.stageClears>=3,bestCombo:this.bestCombo||0,megaKills:this.megaKills||0,goldKills:this.goldKills||0,time:Math.min(this.duration,Math.max(0,Math.floor(this.finishTime??this.t)))};
   }
 }
 export {stoneColor, STONES};

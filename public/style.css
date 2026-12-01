@@ -545,3 +545,44 @@ h1,h2,p{margin:0 0 .6em}h1{font-size:clamp(1.75rem,6.5vw,5rem);line-height:1.04;
 #menu .mode-actions button:hover{transform:translateY(-2px)!important;box-shadow:0 6px 0 rgba(0,0,0,.45),0 0 30px color-mix(in srgb,var(--mc) 45%,transparent)!important;color:#fff}
 #menu .mode-actions button:active{transform:translateY(2px)!important;box-shadow:0 2px 0 rgba(0,0,0,.45)!important}
 @media (max-width:650px){#menu .mode-actions{grid-template-columns:1fr;gap:8px;flex-direction:unset!important}#menu .mode-actions button{min-height:52px;padding:8px 14px 8px 54px!important}#menu .mode-actions button span{display:block!important}}
+
+/* ---- Drill briefing: Professor Rahman explains in five short steps, then GO */
+.brief-overlay{background:radial-gradient(ellipse at 50% 40%,rgba(6,12,26,.82),rgba(3,6,14,.94));z-index:6}
+.brief-box{max-width:min(720px,94%);width:100%;text-align:left;background:linear-gradient(180deg,#121c33,#0b1222);border:1.5px solid #3a5a8c;border-radius:18px;padding:clamp(14px,2.4vw,26px);box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.brief-head{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.brief-head .prof-avatar{width:clamp(70px,11vw,120px);flex:none}
+.brief-hello{margin:0;flex:1;position:relative;background:#fffbe8;color:#22160a;font-weight:800;font-size:clamp(.95rem,1.7vw,1.2rem);line-height:1.35;padding:10px 14px;border-radius:14px;border:2px solid #22160a;box-shadow:0 4px 0 #22160a}
+.brief-hello::before{content:'';position:absolute;left:-12px;top:50%;margin-top:-8px;border:8px solid transparent;border-right:12px solid #22160a;border-left:0}
+.brief-steps{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:7px;counter-reset:st}
+.brief-steps li{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(150,190,255,.18);border-radius:12px;padding:8px 12px;font-size:clamp(.88rem,1.5vw,1.05rem);line-height:1.3;color:#eaf2ff;font-weight:650;animation:stepIn .35s ease-out both}
+.brief-steps li:nth-child(2){animation-delay:.08s}.brief-steps li:nth-child(3){animation-delay:.16s}.brief-steps li:nth-child(4){animation-delay:.24s}.brief-steps li:nth-child(5){animation-delay:.32s}
+@keyframes stepIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.brief-ico{font-size:1.4rem;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.08);flex:none}
+.brief-twist{margin:4px 0 10px;padding:9px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(200,90,255,.25),rgba(200,90,255,.06));border:1px solid rgba(220,140,255,.55);color:#ffd9ff;font-weight:800;font-size:clamp(.9rem,1.5vw,1.05rem)}
+.brief-go{display:block;width:100%;margin:6px 0 8px!important;font-size:clamp(1.2rem,2.4vw,1.6rem)!important;padding:14px!important}
+.brief-hide{display:flex;gap:8px;align-items:center;justify-content:center;font-size:.8rem;color:#a9b8cf;cursor:pointer}
+.brief-hide input{width:16px;height:16px;accent-color:#ffb43c}
+@media (max-width:650px){.brief-head .prof-avatar{width:62px}.brief-steps li{padding:6px 9px;gap:9px}.brief-ico{width:28px;height:28px;font-size:1.1rem}}
+
+/* briefing fits the frame: two columns of steps on wide screens, taller frame on phones */
+.brief-box{max-width:min(860px,96%)}
+@media (min-width:700px){.brief-steps{grid-template-columns:1fr 1fr}.brief-steps li{font-size:clamp(.82rem,1.25vw,.98rem)}}
+.brief-overlay{align-items:center;padding:10px}
+@media (max-width:650px){.frame:has(#drill-brief:not([hidden])){min-height:min(760px,195vw)}.brief-hello{font-size:.9rem;padding:8px 10px}.brief-steps li{font-size:.82rem}.brief-twist{font-size:.85rem}.brief-go{font-size:1.15rem!important;padding:11px!important}}
+
+.board li .snoo{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;background:#1c2a44}
+#join{border-color:#ff8a4a;color:#ffd9c2}
+
+/* badges */
+.badge-chip{cursor:pointer;font:inherit;color:#ffe6a6!important;border-color:rgba(255,214,90,.45)!important}
+.badges-box{max-width:min(760px,96%);width:100%;background:linear-gradient(180deg,#121c33,#0b1222);border:1.5px solid #3a5a8c;border-radius:18px;padding:18px}
+.badges-box h2 small{font-size:.6em;color:#9fb3cf;margin-left:8px}
+.badge-grid{list-style:none;padding:0;margin:10px 0 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;text-align:left}
+.badge-grid li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(150,190,255,.15);opacity:.55;filter:grayscale(1)}
+.badge-grid li.got{opacity:1;filter:none;border-color:rgba(255,214,90,.55);background:rgba(255,214,90,.08)}
+.badge-grid li b{font-size:1.6rem;width:38px;text-align:center}
+.badge-grid li span{display:flex;flex-direction:column;font-size:.8rem;color:#c9d6ea;line-height:1.25}
+.badge-grid li strong{font-size:.92rem;color:#fff}
+.new-badges{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+.badge-new{padding:5px 12px;border-radius:999px;background:rgba(255,214,90,.14);border:1px solid rgba(255,214,90,.6);color:#ffe7a8;font-weight:800;font-size:.86rem;animation:bubblePop .4s cubic-bezier(.3,1.6,.6,1) both}
+#badges{z-index:9}

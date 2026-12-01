@@ -189,7 +189,7 @@ export function sfx(kind, o = {}) {
         tone({ type: 'square', f0: 830, dur: 0.14, vol: 0.07, delay: i * 0.32 + 0.16, filter: 2000 });
       }
       break;
-    case 'blip': { // Professor Fizzbolt's electronic chirp voice
+    case 'blip': { // Prof. Rafi's electronic chirp voice
       const f = 560 + ((o.c || 0) % 9) * 38;
       tone({ type: 'triangle', f0: f, f1: f * 1.18, dur: 0.045, vol: 0.03 });
       break;

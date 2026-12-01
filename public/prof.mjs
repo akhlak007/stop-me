@@ -1,5 +1,5 @@
-// Professor Fizzbolt: the slightly crazy professor who built the robots for the science fair... and lost control of them.
-// He briefs each day on the menu, reacts during battles and comments on your result.
+// Prof. Rafi: the MIST professor who built the robots for the science fair... and "lost control" of them.
+// He explains each round in simple English, reacts during battles and comments on your result.
 
 // ---------------------------------------------------------------- the character (an original cartoon, drawn as SVG)
 export const PROF_SVG = `<svg class="prof-svg" viewBox="0 0 200 250" aria-hidden="true">
@@ -54,81 +54,99 @@ export const PROF_SVG = `<svg class="prof-svg" viewBox="0 0 200 250" aria-hidden
   <g class="pf-spark"><path d="M168 40 l5 10 l10 5 l-10 5 l-5 10 l-5 -10 l-10 -5 l10 -5 Z" fill="#ffd54a"/></g>
 </svg>`;
 
-export const PROF_NAME = 'Professor Fizzbolt';
+export const PROF_NAME = 'Prof. Rafi';
 
 // ---------------------------------------------------------------- what he says
 const pick = (list, seed = Math.random()) => list[Math.floor(seed * list.length) % list.length];
 
 const ARENA_LINES = {
-  gate: ['Clear skies at the Main Gate. My robots have no excuses today. Neither do you!', 'The Main Gate on a lovely day. Perfect weather for a robot invasion. I mean, defense!'],
-  night: ['Night Raid! The campus lights are out, so grab those glowing orbs. They’re worth 35 tonight.', 'It’s dark out there. I gave my robots night vision. Sorry about that.'],
-  storm: ['Monsoon Storm! Lightning zaps the lead robot every 8 seconds. Grab orbs fast, the rain washes them away!', 'Rain, thunder AND robots. I built them waterproof. Of course I did.'],
-  heat: ['Heatwave! My robots overheat and slowly melt, but your cards recharge slower. Pace yourself!', 'It’s so hot my robots are melting. Slowly. Far too slowly.'],
-  fog: ['Winter Fog! You can’t see the far half of the road. If you spot red eyes… that’s them.', 'Thick fog today. I gave them glowing red eyes to look scary. That was a mistake.'],
+  gate: ['Today we fight at the Main Gate. The sky is clear.', 'Main Gate today. Good weather. No excuses!'],
+  night: ['Night Raid! It is dark. Energy cores give 35 energy tonight.', 'It is night. The robots can see in the dark. Sorry!'],
+  storm: ['Monsoon Storm! Lightning hits the first robot every 8 seconds. Energy cores wash away fast, so grab them quickly.', 'Rain and robots today. Grab the energy cores before the rain takes them!'],
+  heat: ['Heatwave! Robots slowly melt, but your cards recharge slower.', 'It is very hot. The robots melt a little. Your cards are slower.'],
+  fog: ['Winter Fog! You cannot see far. Watch for red eyes.', 'Thick fog today. Red eyes in the fog are robots!'],
 };
 const TWIST_LINES = [
-  'And they’re in a hurry: Rush Hour! Faster robots, so deploy early.',
-  'Energy Storm! Orbs rain down much faster. Grab, grab, grab!',
-  'I gave them armour plating. 30% tougher. I regret nothing… okay, a little.',
-  'Supercharged! Your powers charge 50% faster. Use them a lot!',
-  'Combo Frenzy! Chain your KOs for up to ×8 points.',
-  'Supply Drop! You start with 100 extra energy. Spend it wisely. Or wildly.',
-  'Glass Cannon: your defenders hit twice as hard but break easily. Like my coffee mugs.',
-  'Swarm! My little Skiff Drones got loose. All of them.',
-  'Golden Robots! Every 5th one is gold: triple points and 3 orbs. Shiny!',
-  'I may have overfed them. Giant Robots, with 60% more health!',
-  'I shrank them! Tiny, fast, half the health… and SO many of them.',
-  'Lucky Orbs! The gold ones give triple energy. Today’s your lucky day. Probably.',
-  'Overclock: your team fires way faster, but every card costs 25 more.',
-  'Meteor Shower! Watch for the red circle, then BOOM. Not my fault, for once.',
+  'Twist: Rush Hour. The robots are faster. Place defenders early.',
+  'Twist: Energy Storm. Lots of energy cores pop up. Tap them all!',
+  'Twist: Armor. The robots are 30% stronger.',
+  'Twist: Supercharged. Powers charge 50% faster. Use them a lot!',
+  'Twist: Combo Frenzy. Quick KOs in a row give up to ×8 points.',
+  'Twist: Supply Drop. You start with 100 extra energy.',
+  'Twist: Glass Cannon. Your defenders hit twice as hard, but they break easily.',
+  'Twist: Swarm. Many small fast drones are coming.',
+  'Twist: Golden Robots. Every 5th robot is gold. It gives big points!',
+  'Twist: Giant Robots. They have 60% more health.',
+  'Twist: Tiny Robots. They are small and fast, but there are many.',
+  'Twist: Lucky Cores. Gold energy cores give 3 times the energy.',
+  'Twist: Overclock. Your team shoots faster, but cards cost 25 more.',
+  'Twist: Meteor Shower. A red circle shows where a meteor will hit.',
 ];
 
 /** Spoken when a round starts: today's arena, then the twist(s). */
 export function roundBriefing({ arena, twists, firstVisit = false, weekend = false, seed = Math.random() }) {
   const lines = [];
-  if (firstVisit) lines.push(['Hello! I’m Professor Fizzbolt. I built these robots for the science fair… and they escaped. Help me stop them!', 'worried']);
+  if (firstVisit) lines.push(['Hello! I am Prof. Rafi. I made these robots for the science fair. Now they are attacking the campus. Please help me stop them!', 'worried']);
   lines.push([pick(ARENA_LINES[arena] || ARENA_LINES.gate, seed), arena === 'fog' || arena === 'night' ? 'worried' : 'smug']);
-  if (weekend) lines.push(['It’s the weekend, so I switched on TWO twists. You’re welcome!', 'shock']);
+  if (weekend) lines.push(['It is the weekend, so there are TWO twists today!', 'shock']);
   for (const id of twists) lines.push([TWIST_LINES[id], [2, 7, 9, 10].includes(id) ? 'worried' : 'happy']);
+  return lines;
+}
+
+/** How to play, told as a short chat: one simple line at a time, OK after each, GO at the end. */
+export function drillDialog({ twist = '', star = '', full = true, stages = true }) {
+  const lines = [];
+  if (full) {
+    lines.push(['Hi! I am Prof. Rafi. Robots are attacking MIST!', 'worried']);
+    lines.push(['They come from the right. Do not let them get in.', 'shock']);
+    lines.push(['Tap a student card at the top. Then tap a square to place them.', 'happy']);
+    lines.push(['Tap the purple cores. They give you energy.', 'happy']);
+    lines.push(['When a student glows, tap them to use a power.', 'smug']);
+    if (stages) lines.push(['Stop all the robots to go to the next stage. There are 3 stages.', 'happy']);
+  } else lines.push(['Welcome back! Ready to save MIST again?', 'happy']);
+  if (twist) lines.push([`Today’s twist in stage 2: ${twist}!`, 'shock']);
+  if (star) lines.push([`Star student today: ${star}. Hits 30% harder!`, 'smug']);
+  lines.push(['You have 60 seconds. Good luck!', 'happy']);
+  if (!stages) lines.pop();
   return lines;
 }
 
 /** Lines for things that happen in a battle. Return null to stay quiet. */
 const EVENT_LINES = {
-  start: [['Here they come! Grab the purple orbs and deploy!', 'shock'], ['Places, everyone! Tap the orbs, pick a card, pick a lane!', 'happy']],
-  firstDeploy: [['Good spot! Well… probably.', 'smug'], ['Excellent! Now they can’t just walk in.', 'happy']],
-  warn: [['Big wave incoming! I may have sent them all at once.', 'shock'], ['Here comes a huge wave! Brace yourselves!', 'shock']],
-  reactor: [['Breaker’s reactor is charging! Fly with Aj or Raks, or hide behind Mushi!', 'shock']],
-  boss: [['That’s Breaker, my masterpiece! Please don’t hurt him. Actually, do.', 'shock']],
-  lightning: [['ZAP! Nature is on our side today.', 'happy'], ['Ha! The storm hates my robots too.', 'smug']],
-  meteor: [['Meteor! Right on target. I’m pretending I planned that.', 'smug'], ['BOOM! Space is helping!', 'happy']],
-  gold: [['Gold robot down! Ka-ching!', 'happy'], ['That one was gold-plated. Expensive. Oh well!', 'smug']],
-  combo: [['×5 combo! Show-off.', 'smug'], ['Look at that combo! Are you sure you’re not a robot?', 'happy']],
-  drone: [['Phew! A rescue drone saved that lane. Only one per lane, remember!', 'worried']],
-  heroLost: [['Ouch, we lost a defender! Put someone there, quick!', 'worried'], ['They got one! Plug that gap!', 'shock']],
-  power: [['Use those powers! A glowing defender is a ready defender.', 'happy']],
-  last10: [['10 seconds left! Hold the line!', 'shock']],
-  win: [['YOU STOPPED THEM! My poor robots… I mean, hooray!', 'happy']],
-  lose: [['They broke through! Don’t worry, I’ll rebuild… them. Try again!', 'worried']],
+  start: [['Here they come! Tap the energy cores and place your heroes!', 'shock'], ['Get ready! Pick a card, then pick a square!', 'happy']],
+  firstDeploy: [['Good spot!', 'smug'], ['Nice! Now they cannot just walk in.', 'happy']],
+  warn: [['A big wave is coming! Get ready!', 'shock'], ['Here comes a huge wave!', 'shock']],
+  reactor: [['Breaker is charging a big attack! Fly with Aj or Raks, or hide behind Mushi!', 'shock']],
+  boss: [['That is Breaker, my biggest robot! Stop him!', 'shock']],
+  lightning: [['ZAP! The storm helps us!', 'happy'], ['Lightning hit a robot. Nice!', 'smug']],
+  meteor: [['Meteor hit! Great!', 'smug'], ['BOOM! Good shot, space!', 'happy']],
+  gold: [['Gold robot down! Big points!', 'happy'], ['You got a gold robot!', 'smug']],
+  combo: [['×5 combo! Great job!', 'smug'], ['What a combo!', 'happy']],
+  drone: [['A campus drone stopped that robot. We only have 5 drones!', 'worried']],
+  heroLost: [['We lost a hero! Put a new one there, quick!', 'worried'], ['A hero is down! Fill that gap!', 'shock']],
+  power: [['A glowing hero is ready. Tap it to use its power!', 'happy']],
+  last10: [['10 seconds left! Hold on!', 'shock']],
+  win: [['You stopped them! Well done!', 'happy']],
+  lose: [['They broke through. Try again!', 'worried']],
 };
 const VILLAIN_LINES = { // the final level, after the twist
-  boss: [['Rise, Breaker! Crush their little defenders!', 'evil']],
-  reactor: [['Charge the reactor, Breaker! Let them run!', 'evil']],
-  drone: [['Ha! One drone left in that lane. Tick, tock.', 'evil']],
+  boss: [['Go, Breaker! Crush them!', 'evil']],
+  reactor: [['Charge up, Breaker! Make them run!', 'evil']],
+  drone: [['Ha! Your drones will not last.', 'evil']],
 };
 export const eventLine = (kind, villain = false) => (villain && VILLAIN_LINES[kind]) ? pick(VILLAIN_LINES[kind]) : EVENT_LINES[kind] ? pick(EVENT_LINES[kind]) : null;
 /** The ending of the campaign. */
 export const finaleLine = won => won
-  ? ['NO! My masterpiece! …Fine. You win. The campus is yours, defender. I’ll go back to building toasters.', 'shock']
-  : ['Ha! Breaker wins! Come back when you’re ready to lose again!', 'evil'];
+  ? ['NO! You beat Breaker! Okay, you win. The campus is safe. I will go back to building toasters.', 'shock']
+  : ['Ha! Breaker wins! Come back and try again!', 'evil'];
 
 /** What he says on the result screen. */
 export function resultLine({ won, stars, drill, streak = 0, tip = '' }) {
   let line, mood;
-  if (won && stars >= 3) [line, mood] = [pick(['Three stars! Are you sure you’re not a robot?', 'Flawless! I need to build better robots.']), 'shock'];
-  else if (won) [line, mood] = [pick(['Nicely done! Come back tomorrow, I’m already building upgrades.', drill ? 'Drill complete! Not bad at all. Now try for three stars.' : 'You stopped them! The campus is safe… for today.']), 'happy'];
-  else [line, mood] = [pick(['Campus breached! Happens to the best of us. Mostly to me.', 'So close! Here’s a tip from your favourite professor:']) + (tip ? ' ' + tip : ''), 'worried'];
-  if (streak >= 2) line += ` And that’s a ${streak}-day streak!`;
+  if (won && stars >= 3) [line, mood] = [pick(['Three stars! Amazing!', 'Perfect! I need better robots.']), 'shock'];
+  else if (won) [line, mood] = [pick(['Well done! Come back tomorrow for a new day.', drill ? 'Good Drill! Now try to clear all 3 stages.' : 'You stopped them! The campus is safe for today.']), 'happy'];
+  else [line, mood] = [pick(['The robots got in. Try again!', 'So close! Here is a tip:']) + (tip ? ' ' + tip : ''), 'worried'];
+  if (streak >= 2) line += ` You have a ${streak}-day streak!`;
   return [line, mood];
 }
 

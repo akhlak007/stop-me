@@ -11,7 +11,7 @@ export const TWIST_NAMES = [
   'Golden Robots',
   'Giant Robots',
   'Mini Swarm',
-  'Lucky Orbs',
+  'Lucky Cores',
   'Overclock',
   'Meteor Shower',
 ] as const
