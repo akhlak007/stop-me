@@ -15,7 +15,7 @@ The in-game **How to play** button (shown automatically before your first run) e
 ## Modes
 | Mode | What it is |
 |---|---|
-| Daily Drill | 60 seconds. Same waves, objective and **squad of 5 defenders** for everyone today. |
+| Daily Drill | 60 seconds, 3 stages. Stop every robot in a stage and the next one starts at once: Stage 1 *Scouts*, Stage 2 brings today's **twist** (Stealth Shades, Jet Strike, Shield Wall, Drone Swarm or Gold Rush), Stage 3 is the **Final Wave** led by a Mega Maul. Stall and the next stage comes anyway. Clear all three to save the campus early for a time bonus. Same squad of 5 defenders for everyone today. |
 | Full Daily Defense | The full siege with today's waves and twist. |
 | Campaign: Campus Siege | 15 levels across 5 zones, each with its own rule, exclusive villain and a defender to unlock. Stars are saved on the device. |
 | Endless | Fresh random waves every run (inside the campaign screen). |
@@ -78,4 +78,5 @@ Project layout:
 - Title font: Russo One by Jovanny Lemonad (SIL Open Font License, see public/assets/RussoOne-OFL.txt).
 - Background art upscaled 2× with the EDSR super-resolution model.
 - Battle music: "Battle Theme A" by cynicmusic (CC0, OpenGameArt.org).
+- Zone and stage themes (`track-*.mp3`: plaza, night, rooftop, lake, lab, final wave): original, synthesized for this game. The music changes with the arena or campus zone, with the Drill's twist stage and daily Level 2, and switches to the final-wave theme for final waves and bosses.
 - Menu music: the team's own.

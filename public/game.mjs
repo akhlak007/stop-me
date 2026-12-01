@@ -1,4 +1,4 @@
-import {Defense, HERO, ENEMY, STONES, stoneColor, W, H, ROAD, ROW, GRID, COL, foot, center, utcDay, TWISTS, twistIndex, twistsFor, squadFor, ARENAS, arenaIndex, SHADE, JET, DIVER, SHIELD} from './engine.mjs';
+import {Defense, HERO, ENEMY, STONES, stoneColor, W, H, ROAD, ROW, GRID, COL, foot, center, COLS, utcDay, TWISTS, twistIndex, twistsFor, squadFor, ARENAS, arenaIndex, SHADE, JET, DIVER, SHIELD, DRILL_STAGE_NAMES} from './engine.mjs';
 import {ZONES, LEVELS, loadProgress, saveStars, isUnlocked, totalStars} from './campaign.mjs';
 import {back as sceneBack, front as sceneFront, seasonOf, SEASONS} from './scene.mjs';
 import {PROF_SVG, roundBriefing, eventLine, resultLine, finaleLine, speaker} from './prof.mjs';
@@ -244,11 +244,31 @@ setInterval(displayDate,30_000);
 const frame=canvas.parentElement;
 by('expand').hidden=reddit||!frame.requestFullscreen;
 by('expand').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen?.();else frame.requestFullscreen?.().catch(()=>{});};
+// Music changes with the battle: each arena and campus zone has its own theme, the Drill's twist stage
+// and a daily Level 2 switch to a second theme, and final waves and bosses get the fast track.
+const TRACK_FILES={battle:'mist-battle.mp3',plaza:'track-plaza.mp3',night:'track-night.mp3',rooftop:'track-rooftop.mp3',lake:'track-lake.mp3',lab:'track-lab.mp3',final:'track-final.mp3'};
+const ARENA_MUSIC=['battle','night','lake','rooftop','lab','rooftop','lab'];
+const NEXT_MUSIC={battle:'plaza',plaza:'rooftop',night:'lab',lake:'plaza',rooftop:'battle',lab:'night'};
+const ZONE_MUSIC={gate:'plaza',library:'night',roof:'rooftop',field:'lake',reactor:'lab'};
+const trackCache={};
+function track(name){return trackCache[name]??=(()=>{const a=new Audio(url(TRACK_FILES[name]));a.loop=true;a.volume=.42;a.preload='auto';return a;})();}
+function battleTrack(g){
+  if(g.mode==='drill'){const base=ARENA_MUSIC[g.arenaId]??'battle';return g.stage>=3?'final':g.stage===2?NEXT_MUSIC[base]:base;}
+  if(g.lvl){if(g.enemies.some(v=>v.type===6&&v.dead===undefined)||g.lvl.boss&&g.t>=g.lvl.boss)return 'final';return ZONE_MUSIC[ZONES[g.lvl.zone].id]??'plaza';}
+  if(g.bossShown)return 'final';
+  const base=ARENA_MUSIC[g.arenaId]??'battle';return g.level===2?NEXT_MUSIC[base]:base;
+}
+let fading=null;
 function sound(){
-  const desired=audio&&!['pause','result'].includes(game?.status)?theme[game?1:0]:null;
+  const desired=audio&&!['pause','result'].includes(game?.status)?(game?track(battleTrack(game)):theme[0]):null;
   if(desired===activeTrack)return;
-  activeTrack?.pause();activeTrack=desired;
-  if(desired)desired.play().catch(()=>{}); // browsers block this until the first click; see below
+  const old=activeTrack;activeTrack=desired;
+  if(old){ // a short crossfade so a new stage feels like a gear change, not a cut
+    clearInterval(fading);const from=old;let v=from.volume;
+    fading=setInterval(()=>{v-=.05;if(v<=0){from.pause();from.volume=.42;clearInterval(fading);}else from.volume=v;},40);
+  }
+  if(desired){desired.volume=old?.08:.42;desired.currentTime=0;desired.play().catch(()=>{}); // browsers block this until the first click; see below
+    if(old){const to=desired;const up=setInterval(()=>{to.volume=Math.min(.42,to.volume+.04);if(to.volume>=.42)clearInterval(up);},50);}}
 }
 function startMusic(){
   unlockSfx();
@@ -628,6 +648,14 @@ function handleEvents(){
       case 'bossDown': shake=22; flash=.8; flashColor='#ffffff'; slow=1.6;
         burst(e.x,e.y-110,60,['#ffffff','#e7b8ff','#ffd36b','#b45cff'],760,8,1.3,500); smoke(e.x,e.y-100,12,60,2); break;
       case 'level': flash=.3; flashColor='#59f6ff'; break;
+      case 'stage': callOut('STAGE 1','SCOUTS · stop them all to unlock the twist','#9fdcff',2.4); break;
+      case 'stageClear': callOut('STAGE CLEAR!','Bonus energy dropped · the next stage is coming','#ffd25e',2.2); flash=.35; flashColor='#ffe08a';
+        for(let i=0;i<5;i++)burst(300+i*250,420+Math.random()*200,16,['#fff3b0','#ffd54a','#ffffff'],520,5,.8,200);
+        if(!muted){sfx('level');sfx('gold');} break;
+      case 'twist': callOut('TWIST!',e.name.toUpperCase()+' · '+e.text,'#ff8cff',3.4); shake=Math.max(shake,12); flash=.4; flashColor='#c86bff'; if(!muted)sfx('warn'); break;
+      case 'finalWave': callOut('FINAL WAVE','A Mega Maul leads the charge. Stop every robot to save the campus!','#ff5a4a',3.2); shake=Math.max(shake,14); flash=.45; flashColor='#ff3b3b'; if(!muted)sfx('wave'); break;
+      case 'mega': shake=Math.max(shake,16); if(!muted)sfx('boss'); break;
+      case 'cleared': if(game.mode==='drill'){callOut('CAMPUS SAVED!','Every robot stopped · time bonus!','#7dffa8',3);flash=.6;flashColor='#b8ffcf';} break;
       case 'lose': shake=Math.max(shake,10); flash=.4; flashColor='#ff3b3b'; break;
       case 'stone': ring(e.x,e.y,'#ffffff',120); break;
       case 'lightning': {
@@ -694,8 +722,29 @@ function drawBubbles(){
     text(b.text,b.x,b.y-1,17,'#1a2233','center',800);ctx.restore();
   }
 }
+let callout=null;
+function callOut(title,sub,color,dur=2.6){callout={title,sub,color,start:performance.now()/1000,dur};}
+function drawCallout(){
+  if(!callout)return;const age=performance.now()/1000-callout.start;if(age>callout.dur){callout=null;return;}
+  const k=Math.min(1,age/.22),out=Math.min(1,(callout.dur-age)/.4),pop=1+(1-k)*.8;
+  ctx.save();ctx.globalAlpha=out;ctx.translate(W/2,H/2-70);ctx.scale(pop,pop);
+  ctx.font='900 104px "Russo One",system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.lineWidth=16;ctx.strokeStyle='#0a0f1a';ctx.strokeText(callout.title,0,0);
+  ctx.shadowColor=callout.color;ctx.shadowBlur=30;ctx.fillStyle=callout.color;ctx.fillText(callout.title,0,0);ctx.shadowBlur=0;
+  ctx.restore();
+  if(callout.sub){ctx.save();ctx.globalAlpha=out*k;ctx.font='800 25px system-ui';const w=Math.min(1200,ctx.measureText(callout.sub).width+60);
+    box(W/2-w/2,H/2+4,w,48,'#0b1324e8',callout.color);text(callout.sub,W/2,H/2+28,25,'#f4f8ff','center',800);ctx.restore();}
+}
+function drawStageClock(ms){
+  if(game.mode!=='drill'||game.endAt!==null)return;
+  const left=game.stageDeadline()-ms;if(!(left>0&&left<4.5))return;
+  const on=Math.floor(ms*4)%2===0;ctx.save();ctx.globalAlpha=on?.95:.6;
+  box(W/2-300,196,600,52,'#3a0d14e8','#ff5a5a');
+  text(`⚠  STAGE ${game.stage+1} IN ${Math.ceil(left)} · CLEAR THE ROAD FOR A BONUS`,W/2,222,22,'#ffd1d1','center',900);ctx.restore();
+}
 function currentWarning(ms,labels=[]){return game.warnTimes.map((t,i)=>[t,labels[i]||'HUGE WAVE INCOMING']).find(([t])=>t<game.duration&&ms>t-3.5&&ms<t);}
 function drawWarnings(ms){
+  drawStageClock(ms);drawCallout();
   const labels=game.mode==='drill'?['HUGE WAVE INCOMING','FINAL WAVE · MAUL INCOMING']:['HUGE WAVE INCOMING','HUGE WAVE INCOMING','BREAKER APPROACHING'];
   const warn=currentWarning(ms,labels);
   if(warn){
@@ -746,7 +795,7 @@ function render(){
   const painted=zoneArt[artFor(view)]?.naturalWidth?zoneArt[artFor(view)]:null;
   const map=painted||(scale>1.2&&hiRes[key].naturalWidth?hiRes[key]:art[key]);
   if(map.naturalWidth)drawCover(map);
-  if(painted)drawLaneLines(view);
+  drawLaneLines(view);
   const arena=view?view.arenaId:arenaIndex(date), season=seasonOf(date), clock=view?view.t:performance.now()/1000;
   sceneBack(ctx,arena,clock,season,view,map,Boolean(painted));
   if(!view){sceneFront(ctx,arena,clock,season,null,true);return;} // calm: lighter weather behind the menu
@@ -760,13 +809,34 @@ function drawCover(img){
 }
 // campaign tiles: skylights you can't build on, water lanes with rafts, conveyor belts
 // the painted backgrounds have no lane markings, so the game draws them
+// Lane markings drawn to suit each painted background: a lawn on the football field, road paint on the plaza,
+// flagstones in the library, safety paint on the rooftop, a glowing grid in the lab, rope lines on the lake.
+const LANE_STYLE={
+  storm:{a:'rgba(150,215,90,.16)',b:'rgba(10,40,0,.16)',line:'rgba(255,255,255,.55)',lw:3,dash:null,gloss:0},
+  zone1:{a:'rgba(255,255,255,.05)',b:'rgba(0,0,0,.12)',line:'rgba(245,245,235,.7)',lw:5,dash:[44,30],gloss:0},
+  zone1burn:{a:'rgba(255,120,60,.05)',b:'rgba(0,0,0,.14)',line:'rgba(255,220,180,.6)',lw:5,dash:[44,30],gloss:0},
+  zone2:{a:'rgba(255,220,160,.07)',b:'rgba(0,0,0,.16)',line:'rgba(0,0,0,.5)',lw:4,dash:null,gloss:'rgba(255,230,180,.16)'},
+  zone3:{a:'rgba(0,0,0,.035)',b:'rgba(0,0,0,.1)',line:'rgba(240,190,40,.75)',lw:5,dash:null,gloss:0},
+  zone5:{a:'rgba(60,200,255,.05)',b:'rgba(0,0,0,.18)',line:'rgba(90,220,255,.55)',lw:2,dash:null,gloss:'rgba(90,220,255,.18)',glow:true},
+  zone4:{a:null,b:null,line:'rgba(230,210,160,.55)',lw:3,dash:[6,8],gloss:0},
+};
 function drawLaneLines(view){
-  const road=artFor(view).startsWith('zone1');
-  ctx.save();ctx.strokeStyle=road?'rgba(235,240,245,.42)':'rgba(255,255,255,.14)';ctx.lineWidth=road?4:2;ctx.setLineDash(road?[34,26]:[26,22]);
-  for(let l=1;l<5;l++){ctx.beginPath();ctx.moveTo(GRID,ROAD+l*ROW);ctx.lineTo(W,ROAD+l*ROW);ctx.stroke();}
-  ctx.setLineDash([]);ctx.strokeStyle=road?'rgba(255,214,90,.55)':'rgba(255,255,255,.1)';ctx.lineWidth=3;
-  ctx.beginPath();ctx.moveTo(GRID-14,ROAD+6);ctx.lineTo(GRID-14,ROAD+ROW*5-6);ctx.stroke(); // the defense line
-  ctx.restore();
+  const st=LANE_STYLE[artFor(view)]||{a:'rgba(255,255,255,.075)',b:'rgba(0,0,0,.13)',line:'rgba(255,255,255,.2)',lw:2,dash:null,gloss:0};
+  const top=ROAD,end=W;ctx.save();
+  if(st.a)for(let lane=0;lane<5;lane++)for(let col=0;col<COLS;col++){
+    ctx.fillStyle=(lane+col)%2?st.a:st.b;ctx.fillRect(GRID+col*COL,top+lane*ROW,COL,ROW);
+  }
+  if(st.gloss){ctx.strokeStyle=st.gloss;ctx.lineWidth=1.5; // grout or tech lines between the columns
+    for(let col=1;col<COLS;col++){ctx.beginPath();ctx.moveTo(GRID+col*COL,top);ctx.lineTo(GRID+col*COL,top+ROW*5);ctx.stroke();}}
+  const zone=GRID+COLS*COL,g=ctx.createLinearGradient(zone,0,W,0);g.addColorStop(0,'rgba(255,60,40,0)');g.addColorStop(1,'rgba(255,50,30,.1)');
+  ctx.fillStyle=g;ctx.fillRect(zone,top,W-zone,ROW*5);
+  if(st.glow){ctx.shadowColor='#5fe3ff';ctx.shadowBlur=10;}
+  ctx.strokeStyle=st.line;ctx.lineWidth=st.lw;ctx.setLineDash(st.dash||[]);
+  for(let l=1;l<5;l++){const y=top+l*ROW;ctx.beginPath();ctx.moveTo(GRID-6,y);ctx.lineTo(end,y);ctx.stroke();}
+  ctx.setLineDash([]);ctx.shadowBlur=0;
+  ctx.strokeStyle='rgba(255,214,90,.8)';ctx.lineWidth=4;ctx.setLineDash([16,10]);
+  ctx.beginPath();ctx.moveTo(GRID-14,top+4);ctx.lineTo(GRID-14,top+ROW*5-4);ctx.stroke(); // the defense line
+  ctx.setLineDash([]);ctx.restore();
 }
 function drawZoneTiles(ms){
   if(!game.lvl)return;
@@ -831,6 +901,7 @@ function drawField(attract,season){
       text('HEX',v.x,y-spec.height-37,18,'#f0b1ff','center',800);
     }
     if(v.type===6)glow(v.x,y-85,'#b96aff98',115);
+    if(v.mega&&v.dead===undefined){glow(v.x,y-spec.height*.7,'#ff3b2b88',120+Math.sin(ms*6)*10);}
     if(v.gold&&v.dead===undefined){glow(v.x,y-spec.height*.5,'#ffd54a8a',74);ctx.filter='sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.15)';}
     if(v.flash>0)ctx.filter='brightness(1.55)';
     const tall=spec.height*(v.size??1);
@@ -845,7 +916,8 @@ function drawField(attract,season){
     image('foe'+v.type,v.x,y-lift+Math.sin(v.x*.067)*2.5,tall);
     ctx.filter='none';
 
-    if((v.hp<(v.maxHp||spec.hp)||v.type===6)&&!(v.type===SHADE&&!game.visible(v)))bar(v.x-36,y-tall-10,72,6,v.hp/(v.maxHp||spec.hp),v.type===6?'#c38aff':'#ff8580');
+    if((v.hp<(v.maxHp||spec.hp)||v.type===6||v.mega)&&!(v.type===SHADE&&!game.visible(v)))bar(v.x-36,y-tall-10,72,6,v.hp/(v.maxHp||spec.hp),v.type===6?'#c38aff':'#ff8580');
+    if(v.mega&&v.dead===undefined)text('MEGA MAUL',v.x,y-tall-20,18,'#ffb0a0','center',900);
     if(v.type===6){
       text('BREAKER '+Math.ceil(Math.max(v.hp,0))+'/'+v.maxHp,v.x,y-spec.height-25,17,'#ebcfff','center',800);
       if(v.warn>=0)text('REACTOR CHARGING',v.x,y-spec.height-52,18,'#ff9dc9','center',800);
@@ -930,9 +1002,17 @@ function hud(){
   }
   box(1067,10,60,89,game.sell?'#633d35':'#192637');
   text('SELL',1097,58,16,'#dee9f8','center');text('R',1097,81,14,'#89acc6','center');
-  text(game.lvl?`LEVEL ${game.lvl.id} · ${game.lvl.name.toUpperCase()}`:game.mode==='drill'?'DRILL · TODAY’S SQUAD':game.level===1?'LEVEL 1 · DEFEND THE CAMPUS':'LEVEL 2 · BREAKER ARRIVES',1140,24,16,'#ffe29c');
+  if(game.mode==='drill'){
+    const st=Math.max(1,game.stage),name=st===2?game.drillTwist.name.toUpperCase():DRILL_STAGE_NAMES[st-1].toUpperCase();
+    text(`STAGE ${st}/3 · ${name}`,1140,24,16,st===3?'#ff9a8a':st===2?'#ffb3ff':'#ffe29c');
+    const p=((st-1)+(game.stageTotal?Math.min(1,game.stageKilled/game.stageTotal):0))/3;
+    bar(1140,38,212,10,game.stageClears>=3?1:p,st===3?'#ff6a5a':'#7dffa8');
+    for(let i=1;i<=3;i++)text(i<=game.stageClears?'★':'⚑',1140+212*i/3-(i===3?6:0),35,17,i<=game.stageClears?'#ffd54a':'#ffbb78','center');
+  }else{
+  text(game.lvl?`LEVEL ${game.lvl.id} · ${game.lvl.name.toUpperCase()}`:game.level===1?'LEVEL 1 · DEFEND THE CAMPUS':'LEVEL 2 · BREAKER ARRIVES',1140,24,16,'#ffe29c');
   bar(1140,41,212,6,game.duration===Infinity?0:Math.min(1,Math.max(0,game.t)/game.duration),'#9bebfc');
   for(const wave of [56,102,120].filter(time=>time<game.duration))text('⚑',1140+212*wave/game.duration,35,16,'#ffbb78','center');
+  }
   box(1140,57,210,24,game.rally>=1?'#ad7542':'#26384b');
   text('RALLY '+Math.floor(game.rally*100)+'%  ·  A',1245,69,15,'#ffdf9b','center');
   text(game.mode==='drill'?'DEFENDER KOs '+game.defenderKills:'SCORE '+game.score,1140,96,16);
