@@ -4,6 +4,22 @@ A daily defense game set on the real **MIST campus** (Military Institute of Scie
 
 Everyone in the subreddit gets **the same attack every day**: the same part of campus, the same twist, the same squad of students. Then you compare scores on the daily leaderboard.
 
+## GitHub Game Off 2026 (Theme: SHIFT)
+Built for **GitHub Game Off 2026**:
+- **Shifting Battlefield:** In the 60-second Daily Drill, the battlefield *shifts* every 20 seconds across 3 escalating stages (*Scouts* → *Daily Twist* → *Last Assault*).
+- **Shifting Days & Weather:** Every UTC day *shifts* to a new MIST campus arena (Main Gate, Night Raid, Monsoon Storm, Heatwave, Winter Fog) and a new gameplay twist (with double twists on weekends).
+- **Tactical Shifts:** **Portal** shifts robots back down the lane, **Aj** and **Raks** shift between ground defense and aerial flight, and **Campus Events** shift the tide mid-level in the 15-level Campaign.
+
+### Building for itch.io (HTML5)
+```bash
+npm install
+npm run build:itch
+```
+This outputs a standalone web build in `dist/itch/` and packages `dist/can-you-stop-them-itch.zip` (with `index.html` at the zip root, Fullscreen button enabled, and local score/name saving).
+
+### AI Disclosure
+As required by GitHub Game Off 2026 rules: AI tools were used to assist with coding, character artwork generation, and background super-resolution upscaling (EDSR 2×). All game design, mechanics, balancing, SVG Prof. Rafi character, and audio synthesis were directed and integrated by the team.
+
 ## How to play
 Prof. Rafi explains it in a short chat (one line at a time, OK, then GO):
 

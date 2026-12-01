@@ -8,6 +8,7 @@
     "build": "npm run build:client -- --metafile=dist/client.meta.json --minify && npm run build:server -- --metafile=dist/server.meta.json --minify",
     "build:client": "esbuild --bundle --log-level=warning --sourcemap=linked --target=es2023 --format=esm --outdir=public --platform=browser src/client/bridge.ts",
     "build:server": "esbuild --bundle --log-level=warning --sourcemap=linked --target=es2023 --format=cjs --outdir=dist/server --platform=node src/server/index.ts",
+    "build:itch": "node scripts/build-itch.mjs",
     "clean": "rm -rf dist/ public/bridge.js*",
     "format": "npm run lint -- --fix",
     "lint": "biome check --error-on-warnings",
